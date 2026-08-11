@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>顾问状态管理</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body { 
+            font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            color: #e6edf3;
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container { 
+            max-width: 1000px; 
+            margin: 0 auto; 
+            background: rgba(22, 27, 34, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 20px; 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            overflow: hidden;
+            border: 1px solid #30363d;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #161b22 0%, #1f2937 100%);
+            padding: 30px;
+            color: white;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(88, 166, 255, 0.05), transparent);
+            animation: shimmer 3s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+        
+        .header h2 {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+        
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+        
+        .content {
+            padding: 30px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: #21262d;
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        }
+        
+        .stat-card i {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        
+        .stat-card .number {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card .label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .table-container {
+            background: #0d1117;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+            margin-bottom: 30px;
+        }
+        
+        table { 
+            width: 100%; 
+            border-collapse: collapse;
+        }
+        
+        th {
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+            color: white;
+            padding: 20px 15px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        td { 
+            padding: 18px 15px; 
+            text-align: center;
+            border-bottom: 1px solid #30363d;
+            font-size: 14px;
+        }
+        
+        tbody tr {
+            transition: all 0.3s ease;
+        }
+        
+        tbody tr:hover { 
+            background: linear-gradient(135deg, rgba(56, 139, 253, 0.08), rgba(56, 139, 253, 0.08));
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .status-available {
+            background: linear-gradient(135deg, #161b22 0%, #1f2937 100%);
+            color: white;
+        }
+        
+        .status-busy {
+            background: linear-gradient(135deg, #6e7681 0%, #8b949e 100%);
+            color: white;
+        }
+        
+        .gender-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .gender-male {
+            background: rgba(56, 139, 253, 0.15);
+            color: #58a6ff;
+        }
+        
+        .gender-female {
+            background: rgba(248, 81, 73, 0.15);
+            color: #f87173;
+        }
+        
+        .nav-btn { 
+            padding: 12px 30px;
+            border-radius: 25px;
+            border: none;
+            background: linear-gradient(135deg, #161b22 0%, #1f2937 100%);
+            color: white;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(56, 139, 253, 0.3);
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+        
+        .nav-btn:hover { 
+            transform: translateY(-2px);
+            box-shadow: 0 12px 35px rgba(56, 139, 253, 0.4);
+        }
+        
+        .nav-btn:active {
+            transform: translateY(0);
+        }
+        
+        .actions {
+            text-align: center;
+            margin-top: 20px;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                border-radius: 15px;
+            }
+            
+            .header, .content {
+                padding: 20px;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            table {
+                font-size: 13px;
+            }
+            
+            th, td {
+                padding: 12px 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>
+                <i class="fas fa-users"></i>
+                顾问状态管理
+            </h2>
+            <p>实时查看保险顾问工作状态和专业信息</p>
+        </div>
+        
+        <div class="content">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <i class="fas fa-users"></i>
+                    <div class="number">{{ technicians|length }}</div>
+                    <div class="label">总顾问数</div>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-user-check"></i>
+                    <div class="number">{{ technicians|selectattr('gender', 'equalto', '男')|list|length }}</div>
+                    <div class="label">男顾问</div>
+                </div>
+                <div class="stat-card">
+                    <i class="fas fa-user-check"></i>
+                    <div class="number">{{ technicians|selectattr('gender', 'equalto', '女')|list|length }}</div>
+                    <div class="label">女顾问</div>
+                </div>
+            </div>
+            
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th><i class="fas fa-id-badge"></i> 顾问ID</th>
+                            <th><i class="fas fa-user"></i> 姓名</th>
+                            <th><i class="fas fa-venus-mars"></i> 性别</th>
+                            <th><i class="fas fa-dumbbell"></i> 专业领域</th>
+                            <th><i class="fas fa-info-circle"></i> 状态</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tech in technicians %}
+                        <tr>
+                            <td><strong>{{ tech.id }}</strong></td>
+                            <td>{{ tech.name }}</td>
+                            <td>
+                                {% if tech.gender %}
+                                    <span class="gender-badge {{ 'gender-male' if tech.gender == '男' else 'gender-female' }}">
+                                        <i class="fas {{ 'fa-mars' if tech.gender == '男' else 'fa-venus' }}"></i>
+                                        {{ tech.gender }}
+                                    </span>
+                                {% else %}
+                                    <span style="color: #484f58;">未设置</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ tech.strength or '标准' }}</td>
+                            <td>
+                                <span class="status-badge status-available">
+                                    <i class="fas fa-check-circle"></i>
+                                    可预约
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="actions">
+                <a href="/" class="nav-btn">
+                    <i class="fas fa-home"></i>
+                    返回主界面
+                </a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
