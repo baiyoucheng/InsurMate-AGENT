@@ -65,6 +65,31 @@ async def initialize_system():
         logger.error(f"❌ 系统初始化失败: {e}")
         raise
 
+def _warmup_technician_embeddings():
+    """
+    后台预热顾问专长的 embedding 缓存。
+
+    预约确认时需对 10 位顾问专长做 embedding 相似度排序，首次调用走远程 API
+    实测 21-24 秒，用户等待期浏览器会断连（前端显示"服务暂时不可用"）。
+    启动时预计算后，后续请求命中缓存近乎 0 延迟。
+    """
+    import threading
+
+    def _run():
+        try:
+            techs = TechnicianService().get_all_technicians() or []
+            from services.text_embedding import _cached_embed
+            for t in techs:
+                strength = t.get("strength") or ""
+                if strength:
+                    _cached_embed(strength)
+            print(f"✅ 顾问 embedding 预热完成（{len(techs)} 位）")
+        except Exception as e:
+            print(f"⚠️ 顾问 embedding 预热失败（不影响主流程）: {e}")
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
 def create_app() -> FastAPI:
     """创建FastAPI应用实例"""
     
@@ -104,6 +129,7 @@ def create_app() -> FastAPI:
     async def startup_event():
         """应用启动时自动初始化系统"""
         await initialize_system()
+        _warmup_technician_embeddings()
 
     return app
 

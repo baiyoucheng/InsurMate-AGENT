@@ -1,6 +1,7 @@
 """
 知识库管理API
 """
+import os
 from fastapi import APIRouter, HTTPException
 from typing import List, Dict, Any
 from pydantic import BaseModel
@@ -36,11 +37,28 @@ async def get_all_knowledge():
             print(f"获取categories失败: {e}")
             categories = []
         
+        # 检索与模型状态（供前端状态卡展示）
+        retriever_source = "none"
+        prism_reachable = False
+        try:
+            from agents.consultant.knowledge_retriever import KnowledgeRetriever
+            retriever = KnowledgeRetriever()
+            retriever_source = getattr(retriever, "last_source", "none") or "none"
+            prism_reachable = await retriever._prism_reachable()
+        except Exception:
+            pass
+        faiss_ready = bool(getattr(knowledge_service, "index", None))
+        
         return {
             "documents": entries or [],
             "categories": categories or [],
             "total_count": len(entries) if entries else 0,
-            "status": "success"
+            "status": "success",
+            "index_ready": faiss_ready,
+            "retriever_source": retriever_source,
+            "prism_reachable": prism_reachable,
+            "chat_model": os.getenv("LLM_MODEL", "unknown"),
+            "embedding_model": os.getenv("EMBEDDING_MODEL", "unknown"),
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取知识库失败: {str(e)}")
@@ -71,7 +89,10 @@ async def get_knowledge(knowledge_id: int):
 async def add_knowledge(item: KnowledgeItem):
     """添加新的知识条目"""
     try:
-        knowledge_service = await app.get_knowledge_service()
+        from services.knowledge_service import KnowledgeService
+        knowledge_service = KnowledgeService()
+        if not knowledge_service.initialized:
+            await knowledge_service.initialize()
         # 将问答组合成文档内容
         content = f"问题: {item.question}\n答案: {item.answer}"
         result = await knowledge_service.add_document(

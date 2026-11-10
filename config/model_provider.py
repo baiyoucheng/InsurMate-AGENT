@@ -58,12 +58,24 @@ def create_chat_model(temperature: float = 0):
         )
 
     if provider in CHAT_PROVIDERS:
-        return ChatOpenAI(
+        kwargs = dict(
             model=_env("LLM_MODEL", "qwen-plus") or "qwen-plus",
             api_key=SecretStr(_env("LLM_API_KEY", "") or ""),
             base_url=_env("LLM_BASE_URL"),
             temperature=temperature,
         )
+
+        # 可选：DeepSeek 思考模式（默认关闭，开启后推理更充分但延迟更高）
+        #   LLM_THINKING_ENABLED=true   → 传 extra_body={"thinking": {"type": "enabled"}}
+        #   LLM_REASONING_EFFORT=high   → 传 reasoning_effort（langchain-openai 原生支持）
+        thinking_enabled = (_env("LLM_THINKING_ENABLED", "false") or "false").lower() == "true"
+        if thinking_enabled:
+            kwargs["extra_body"] = {"thinking": {"type": "enabled"}}
+            effort = _env("LLM_REASONING_EFFORT")
+            if effort:
+                kwargs["reasoning_effort"] = effort
+
+        return ChatOpenAI(**kwargs)
 
     raise ValueError(
         f"Unsupported MODEL_PROVIDER={provider!r}. "

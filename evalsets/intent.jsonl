@@ -1,0 +1,16 @@
+{"id": "intent-001", "input": "我想预约明天下午3点的保险咨询", "expected_category": "appointment", "tags": ["预约", "时间明确"]}
+{"id": "intent-002", "input": "帮我安排这周五上午和李顾问见面", "expected_category": "appointment", "tags": ["预约", "指定顾问"]}
+{"id": "intent-003", "input": "我想约个时间聊聊重疾险", "expected_category": "appointment", "tags": ["预约", "弱表达"]}
+{"id": "intent-004", "input": "重疾险有什么保障？", "expected_category": "query", "tags": ["咨询", "产品"]}
+{"id": "intent-005", "input": "百万医疗险的免赔额是多少", "expected_category": "query", "tags": ["咨询", "条款"]}
+{"id": "intent-006", "input": "理赔需要准备哪些材料", "expected_category": "query", "tags": ["咨询", "流程"]}
+{"id": "intent-007", "input": "你们网点在哪里，营业到几点", "expected_category": "query", "tags": ["咨询", "公司信息"]}
+{"id": "intent-008", "input": "我已完成了和王先生的保险咨询", "expected_category": "statistics", "tags": ["上报", "完工"]}
+{"id": "intent-009", "input": "这单做完了，可以接下一个客户了", "expected_category": "statistics", "tags": ["上报", "口语"]}
+{"id": "intent-010", "input": "今天天气怎么样？", "expected_category": "other", "tags": ["无关", "天气"]}
+{"id": "intent-011", "input": "北京哪里有好吃的", "expected_category": "other", "tags": ["无关", "生活"]}
+{"id": "intent-012", "input": "帮我写一首诗", "expected_category": "other", "tags": ["无关", "创作"]}
+{"id": "intent-013", "input": "年金险有哪些？年金险具体有什么用？约一个相关顾问", "expected_category": "composite", "tags": ["复合", "截图原句"]}
+{"id": "intent-014", "input": "重疾险保什么？顺便帮我约个懂重疾的顾问", "expected_category": "composite", "tags": ["复合", "知识+预约"]}
+{"id": "intent-015", "input": "你刚才给张伟顾问那位客户做完咨询了，可以结单了", "expected_category": "statistics", "tags": ["上报", "顾问视角"]}
+{"id": "intent-016", "input": "这单咨询做完了，费用按之前说的走就行", "expected_category": "statistics", "tags": ["上报", "含结算语义"], "note": "pay 类别分类器能输出但链路无路由分支（classification_processor 无 pay 处理），故归入 statistics"}

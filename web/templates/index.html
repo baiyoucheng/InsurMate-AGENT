@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>海保智能客服 - AI助手</title>
+    <title>灵犀智能客服 - AI助手</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
@@ -74,6 +74,337 @@
         .header-subtitle {
             font-size: 14px;
             opacity: 0.9;
+        }
+        
+        /* 系统状态徽章（深色主题精致胶囊） */
+        .sys-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+        }
+        
+        .sys-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #8b949e;
+            background: rgba(33, 38, 45, 0.85);
+            border: 1px solid #30363d;
+            border-radius: 20px;
+            line-height: 1.4;
+            backdrop-filter: blur(8px);
+            transition: border-color 0.2s, color 0.2s;
+        }
+        
+        .sys-badge:hover {
+            border-color: #58a6ff;
+            color: #e6edf3;
+        }
+        
+        .sys-badge .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #3fb950;   /* 正常绿 */
+            box-shadow: 0 0 6px rgba(63, 185, 80, 0.5);
+            flex-shrink: 0;
+        }
+        
+        .sys-badge .dot.warn {
+            background: #d29922;  /* 降级黄 */
+            box-shadow: 0 0 6px rgba(210, 153, 34, 0.5);
+        }
+        
+        .sys-badge .dot.off {
+            background: #f85149;  /* 异常红 */
+            box-shadow: 0 0 6px rgba(248, 81, 73, 0.5);
+        }
+        
+        /* ===== 检索设置面板 ===== */
+        .rag-settings-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(1, 4, 9, 0.75);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .rag-settings-overlay.show {
+            display: flex;
+            animation: fadeIn 0.18s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .rag-settings-panel {
+            width: 100%;
+            max-width: 520px;
+            max-height: 88vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 16px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+            animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(12px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        
+        .rag-settings-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 22px;
+            border-bottom: 1px solid #30363d;
+            font-size: 15px;
+            font-weight: 600;
+            color: #e6edf3;
+            background: linear-gradient(135deg, #1c2128 0%, #161b22 100%);
+        }
+        
+        .rag-settings-header i {
+            color: #58a6ff;
+            margin-right: 8px;
+        }
+        
+        .rag-settings-close {
+            background: transparent;
+            border: none;
+            color: #8b949e;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 0 4px;
+            border-radius: 6px;
+            transition: color 0.15s, background 0.15s;
+        }
+        
+        .rag-settings-close:hover {
+            color: #e6edf3;
+            background: #21262d;
+        }
+        
+        .rag-settings-body {
+            padding: 8px 22px 18px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        
+        .rag-setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 14px 0;
+            border-bottom: 1px solid rgba(48, 54, 61, 0.55);
+        }
+        
+        .rag-setting-row:last-child {
+            border-bottom: none;
+        }
+        
+        .rag-setting-label {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .rag-setting-title {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #e6edf3;
+            margin-bottom: 3px;
+        }
+        
+        .rag-setting-desc {
+            font-size: 11.5px;
+            color: #8b949e;
+            line-height: 1.45;
+        }
+        
+        .rag-setting-hint {
+            font-size: 11.5px;
+            color: #d29922;
+            padding: 0 0 10px 2px;
+            margin-top: -6px;
+        }
+        
+        /* 分段控件 */
+        .rag-seg {
+            display: inline-flex;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 3px;
+            gap: 3px;
+            flex-shrink: 0;
+        }
+        
+        .rag-seg-btn {
+            padding: 6px 13px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #8b949e;
+            background: transparent;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.16s;
+            white-space: nowrap;
+        }
+        
+        .rag-seg-btn:hover {
+            color: #e6edf3;
+        }
+        
+        .rag-seg-btn.active {
+            color: #fff;
+            background: #238636;
+            box-shadow: 0 0 10px rgba(35, 134, 54, 0.35);
+        }
+        
+        /* 开关 */
+        .rag-switch {
+            position: relative;
+            display: inline-block;
+            width: 42px;
+            height: 23px;
+            flex-shrink: 0;
+        }
+        
+        .rag-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .rag-slider {
+            position: absolute;
+            inset: 0;
+            background: #21262d;
+            border: 1px solid #30363d;
+            border-radius: 23px;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        
+        .rag-slider::before {
+            content: "";
+            position: absolute;
+            width: 17px;
+            height: 17px;
+            left: 2px;
+            top: 2px;
+            background: #8b949e;
+            border-radius: 50%;
+            transition: transform 0.2s, background 0.2s;
+        }
+        
+        .rag-switch input:checked + .rag-slider {
+            background: rgba(35, 134, 54, 0.35);
+            border-color: #238636;
+        }
+        
+        .rag-switch input:checked + .rag-slider::before {
+            transform: translateX(19px);
+            background: #3fb950;
+        }
+        
+        /* 下拉 */
+        .rag-select {
+            padding: 7px 11px;
+            font-size: 12.5px;
+            color: #e6edf3;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            cursor: pointer;
+            outline: none;
+            flex-shrink: 0;
+        }
+        
+        .rag-select:hover {
+            border-color: #58a6ff;
+        }
+        
+        .rag-select option {
+            background: #161b22;
+            color: #e6edf3;
+        }
+        
+        /* 底部按钮 */
+        .rag-settings-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 16px 22px;
+            border-top: 1px solid #30363d;
+            background: #0d1117;
+        }
+        
+        .rag-btn {
+            padding: 8px 18px;
+            font-size: 13px;
+            font-weight: 500;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.16s;
+            border: 1px solid transparent;
+        }
+        
+        .rag-btn-ghost {
+            background: transparent;
+            border-color: #30363d;
+            color: #8b949e;
+        }
+        
+        .rag-btn-ghost:hover {
+            color: #e6edf3;
+            border-color: #58a6ff;
+        }
+        
+        .rag-btn-primary {
+            background: #238636;
+            color: #fff;
+            border-color: #2ea043;
+        }
+        
+        .rag-btn-primary:hover {
+            background: #2ea043;
+            box-shadow: 0 0 14px rgba(46, 160, 67, 0.4);
+        }
+        
+        .rag-btn-primary:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        
+        .rag-settings-status {
+            padding: 0 22px 14px;
+            font-size: 12px;
+            color: #3fb950;
+            min-height: 18px;
+            background: #0d1117;
+            text-align: right;
+        }
+        
+        .rag-settings-status.error {
+            color: #f85149;
         }
         
         .nav-bar {
@@ -196,6 +527,21 @@
         }
         
         /* 机器人回复中的特殊文本样式 */
+        .bot-name {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-right: 6px;
+            vertical-align: middle;
+            color: #fff;
+        }
+        
+        .bot-name.classify { background: #d29922; }
+        .bot-name.appointment { background: #58a6ff; }
+        .bot-name.consultation { background: #3fb950; }
+        
         .bot-reply {
             color: #e6edf3;
             font-weight: 600;
@@ -206,6 +552,11 @@
             font-style: italic;
             font-size: 14px;
             opacity: 0.8;
+        }
+        
+        .bot-thought .bot-name {
+            font-style: normal;
+            margin-right: 4px;
         }
         
         .bot-success {
@@ -374,10 +725,17 @@
         <div class="header">
             <div class="header-title">
                 <i class="fas fa-robot"></i>
-                海保智能客服
+                灵犀智能客服
             </div>
             <div class="header-subtitle">
                 AI驱动的保险智能服务系统 - 为您提供专业保险咨询与预约体验
+            </div>
+            <!-- 系统状态徽章（fetch 填充；加载失败优雅隐藏） -->
+            <div class="sys-badges" id="sys-badges" style="display:none;">
+                <span class="sys-badge" id="badge-chat"><span class="dot"></span>模型 --</span>
+                <span class="sys-badge" id="badge-embed"><span class="dot"></span>向量 --</span>
+                <span class="sys-badge" id="badge-retriever"><span class="dot"></span>检索 --</span>
+                <span class="sys-badge" id="badge-kb"><span class="dot"></span>知识库 --</span>
             </div>
         </div>
         
@@ -403,6 +761,101 @@
                 <i class="fas fa-trash-alt"></i>
                 清空对话
             </button>
+            <button class="nav-btn" onclick="window.location.href='/memory'">
+                <i class="fas fa-brain"></i>
+                记忆管理
+            </button>
+            <button class="nav-btn" onclick="window.location.href='/eval'">
+                <i class="fas fa-chart-bar"></i>
+                评测看板
+            </button>
+            <button class="nav-btn" id="rag-settings-btn">
+                <i class="fas fa-sliders-h"></i>
+                检索设置
+            </button>
+        </div>
+
+        <!-- 检索设置面板（弹层） -->
+        <div class="rag-settings-overlay" id="rag-settings-overlay">
+            <div class="rag-settings-panel">
+                <div class="rag-settings-header">
+                    <span><i class="fas fa-sliders-h"></i> 检索设置</span>
+                    <button class="rag-settings-close" id="rag-settings-close">&times;</button>
+                </div>
+                <div class="rag-settings-body">
+                    <div class="rag-setting-row">
+                        <div class="rag-setting-label">
+                            <div class="rag-setting-title">RAG 模式</div>
+                            <div class="rag-setting-desc">普通：单轮混合检索，快速回答</div>
+                        </div>
+                        <div class="rag-seg" id="rag-mode-seg">
+                            <button class="rag-seg-btn active" data-mode="normal">普通 RAG</button>
+                            <button class="rag-seg-btn" data-mode="agent">Agentic RAG</button>
+                        </div>
+                    </div>
+                    <div class="rag-setting-hint" id="rag-mode-hint">单次混合检索，快速回答</div>
+
+                    <div class="rag-setting-row">
+                        <div class="rag-setting-label">
+                            <div class="rag-setting-title">查询改写</div>
+                            <div class="rag-setting-desc">用大模型优化查询语句，提升检索效果</div>
+                        </div>
+                        <label class="rag-switch">
+                            <input type="checkbox" id="rag-rewrite">
+                            <span class="rag-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="rag-setting-row">
+                        <div class="rag-setting-label">
+                            <div class="rag-setting-title">RAPTOR 分层检索</div>
+                            <div class="rag-setting-desc">先查摘要层，命中后合并入文本检索</div>
+                        </div>
+                        <label class="rag-switch">
+                            <input type="checkbox" id="rag-raptor">
+                            <span class="rag-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="rag-setting-row">
+                        <div class="rag-setting-label">
+                            <div class="rag-setting-title">深度思考</div>
+                            <div class="rag-setting-desc">回答前深度推理，更准但明显更慢</div>
+                        </div>
+                        <label class="rag-switch">
+                            <input type="checkbox" id="rag-reasoning">
+                            <span class="rag-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="rag-setting-row">
+                        <div class="rag-setting-label">
+                            <div class="rag-setting-title">复杂问题自动 Agentic</div>
+                            <div class="rag-setting-desc">对比/多问题/长问题时自动切 Agentic 模式</div>
+                        </div>
+                        <label class="rag-switch">
+                            <input type="checkbox" id="rag-agentic-complex">
+                            <span class="rag-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="rag-setting-row">
+                        <div class="rag-setting-label">
+                            <div class="rag-setting-title">知识库</div>
+                            <div class="rag-setting-desc">主检索走 Prism，本地库仅降级兜底</div>
+                        </div>
+                        <select class="rag-select" id="rag-kb">
+                            <option value="3">电话中心知识库</option>
+                            <option value="">全部知识库</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="rag-settings-footer">
+                    <button class="rag-btn rag-btn-ghost" id="rag-reset-btn">恢复默认</button>
+                    <button class="rag-btn rag-btn-primary" id="rag-save-btn">保存并应用</button>
+                </div>
+                <div class="rag-settings-status" id="rag-settings-status"></div>
+            </div>
         </div>
         
         <!-- 聊天内容区域 -->
@@ -414,7 +867,7 @@
                 </div>
                 <div class="bubble">
                     <div class="bot-info">
-                        👋 您好！我是海保智能客服，很高兴为您服务！
+                        👋 您好！我是灵犀智能客服，很高兴为您服务！
                     </div>
                     <div class="bot-reply">
                         我可以帮您：<br>
@@ -458,6 +911,173 @@
     const clearBtn = document.getElementById('clear-btn');
     const typingIndicator = document.getElementById('typing-indicator');
     let lastBotBubble = null;
+
+    // ---- 系统状态徽章（模型/向量/检索来源/知识库）----
+    const SOURCE_LABELS = {
+        'prism_mcp': 'Prism-RAG',
+        'local_faiss': '本地FAISS',
+        'local_keyword': '关键词降级',
+        'none': '未检索'
+    };
+    async function loadSystemStatus() {
+        try {
+            const resp = await fetch('/api/system/status');
+            if (!resp.ok) return;
+            const s = await resp.json();
+            const badges = document.getElementById('sys-badges');
+            if (!badges) return;
+
+            const chatEl = document.getElementById('badge-chat');
+            const embedEl = document.getElementById('badge-embed');
+            const retrEl = document.getElementById('badge-retriever');
+            const kbEl = document.getElementById('badge-kb');
+
+            if (chatEl) {
+                chatEl.innerHTML = `<span class="dot"></span>模型 ${s.chat_model || '--'}`;
+            }
+            if (embedEl) {
+                embedEl.innerHTML = `<span class="dot"></span>向量 ${s.embedding_model || '--'}`;
+            }
+            if (retrEl) {
+                const label = SOURCE_LABELS[s.retriever_source] || s.retriever_source || '--';
+                const dotClass = s.prism_reachable ? 'dot' : (s.faiss_ready ? 'dot warn' : 'dot off');
+                const modeSuffix = (s.rag_mode === 'agent') ? '·Agentic' : '';
+                retrEl.innerHTML = `<span class="${dotClass}"></span>检索 ${label}${modeSuffix}`;
+                retrEl.title = s.prism_reachable
+                    ? `主检索：Prism ${s.rag_kb_name || '知识库'}（${s.rag_mode || 'normal'}）`
+                    : (s.faiss_ready ? 'Prism 未连通，已降级本地 FAISS' : 'Prism 未连通，本地索引未就绪');
+            }
+            if (kbEl) {
+                // 区分：RAG 主库（Prism 电话中心库）与本地降级库
+                const dotClass = s.prism_reachable ? 'dot' : 'dot warn';
+                const main = s.prism_reachable
+                    ? `RAG ${s.rag_kb_name || '电话中心库'}`
+                    : `降级库 ${s.fallback_kb_count || 0} 条`;
+                kbEl.innerHTML = `<span class="${dotClass}"></span>${main}`;
+                kbEl.title = s.prism_reachable
+                    ? `主检索走 Prism ${s.rag_kb_name || '电话中心库'}；本地 ${s.fallback_kb_count || 0} 条仅作降级兜底`
+                    : `Prism 不可用，当前使用本地降级库 ${s.fallback_kb_count || 0} 条`;
+            }
+            badges.style.display = 'flex';
+        } catch (e) {
+            // 加载失败优雅隐藏，不破坏布局
+            const badges = document.getElementById('sys-badges');
+            if (badges) badges.style.display = 'none';
+        }
+    }
+    loadSystemStatus();
+
+    // ===== 检索设置面板（运行时配置，无需重启）=====
+    (function initRagSettings() {
+        const overlay = document.getElementById('rag-settings-overlay');
+        const openBtn = document.getElementById('rag-settings-btn');
+        const closeBtn = document.getElementById('rag-settings-close');
+        const saveBtn = document.getElementById('rag-save-btn');
+        const resetBtn = document.getElementById('rag-reset-btn');
+        const statusEl = document.getElementById('rag-settings-status');
+        const modeSeg = document.getElementById('rag-mode-seg');
+        const modeHint = document.getElementById('rag-mode-hint');
+        const cbRewrite = document.getElementById('rag-rewrite');
+        const cbRaptor = document.getElementById('rag-raptor');
+        const cbReasoning = document.getElementById('rag-reasoning');
+        const cbAgenticComplex = document.getElementById('rag-agentic-complex');
+        const selKb = document.getElementById('rag-kb');
+        if (!overlay || !openBtn) return;
+
+        let currentMode = 'normal';
+
+        function setMode(mode) {
+            currentMode = (mode === 'agent') ? 'agent' : 'normal';
+            modeSeg.querySelectorAll('.rag-seg-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.mode === currentMode);
+            });
+            modeHint.textContent = currentMode === 'agent'
+                ? '多轮反思检索，深度问答（最多 5 轮，较慢）'
+                : '单次混合检索，快速回答';
+        }
+
+        modeSeg.querySelectorAll('.rag-seg-btn').forEach(b => {
+            b.addEventListener('click', () => setMode(b.dataset.mode));
+        });
+
+        function applyConfig(cfg) {
+            setMode(cfg.mode || 'normal');
+            cbRewrite.checked = !!cfg.rewrite_query;
+            cbRaptor.checked = !!cfg.use_raptor;
+            cbReasoning.checked = !!cfg.use_reasoning;
+            cbAgenticComplex.checked = !!cfg.agentic_on_complex;
+            const kb = String(cfg.kb_ids ?? '3');
+            selKb.value = (kb === '3') ? '3' : '';
+        }
+
+        function showStatus(msg, isError) {
+            statusEl.textContent = msg;
+            statusEl.classList.toggle('error', !!isError);
+            if (msg) setTimeout(() => { statusEl.textContent = ''; }, 3500);
+        }
+
+        async function loadConfig() {
+            try {
+                const resp = await fetch('/api/system/rag-config');
+                if (!resp.ok) return;
+                const data = await resp.json();
+                applyConfig(data.config || {});
+            } catch (e) { /* 静默 */ }
+        }
+
+        openBtn.addEventListener('click', async () => {
+            await loadConfig();
+            overlay.classList.add('show');
+        });
+        closeBtn.addEventListener('click', () => overlay.classList.remove('show'));
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) overlay.classList.remove('show');
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') overlay.classList.remove('show');
+        });
+
+        saveBtn.addEventListener('click', async () => {
+            saveBtn.disabled = true;
+            try {
+                const resp = await fetch('/api/system/rag-config', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        mode: currentMode,
+                        rewrite_query: cbRewrite.checked,
+                        use_raptor: cbRaptor.checked,
+                        use_reasoning: cbReasoning.checked,
+                        agentic_on_complex: cbAgenticComplex.checked,
+                        kb_ids: selKb.value || ''
+                    })
+                });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const data = await resp.json();
+                applyConfig(data.config || {});
+                showStatus('✅ 已应用，后续咨询立即生效');
+                loadSystemStatus();
+                setTimeout(() => overlay.classList.remove('show'), 900);
+            } catch (e) {
+                showStatus('❌ 保存失败：' + e.message, true);
+            } finally {
+                saveBtn.disabled = false;
+            }
+        });
+
+        resetBtn.addEventListener('click', async () => {
+            try {
+                const resp = await fetch('/api/system/rag-config/reset', { method: 'POST' });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const data = await resp.json();
+                applyConfig(data.config || {});
+                showStatus('已恢复默认配置');
+                loadSystemStatus();
+            } catch (e) {
+                showStatus('❌ 恢复失败：' + e.message, true);
+            }
+        });
+    })();
 
     function addMessage(text, sender) {
         const msgDiv = document.createElement('div');
@@ -504,35 +1124,50 @@
         typingIndicator.style.display = 'none';
     }
 
+    // 机器人名 → CSS 类映射（区分三机器人）
+    function robotClass(name) {
+        if (name.includes('归类')) return 'classify';
+        if (name.includes('预约')) return 'appointment';
+        if (name.includes('咨询')) return 'consultation';
+        return 'classify';
+    }
+
+    // 生成机器人名标签 HTML
+    function robotNameBadge(name) {
+        return `<span class="bot-name ${robotClass(name)}">${name}</span>`;
+    }
+
     function updateLastBotMessage(text) {
         if (lastBotBubble) {
             // 用正则分割所有 [THOUGHT]、[REPLY]、[STATE] 标签及其内容
-            const pattern = /(\[THOUGHT[^\]]*\][\s\S]*?)(?=\[THOUGHT|\[REPLY|\[STATE|$)|(\[REPLY[^\]]*\][\s\S]*?)(?=\[THOUGHT|\[REPLY|\[STATE|$)/g;
+            const pattern = /(\[THOUGHT\]\[([^\]]*)\][\s\S]*?)(?=\[THOUGHT|\[REPLY|\[STATE|$)|(\[REPLY\]\[([^\]]*)\][\s\S]*?)(?=\[THOUGHT|\[REPLY|\[STATE|$)/g;
             let result = [];
             let match;
             while ((match = pattern.exec(text)) !== null) {
                 if (match[1]) {
                     // THOUGHT - 思考过程，用淡色显示
-                    const thoughtText = match[1].replace(/\[THOUGHT[^\]]*\]/, '').trim().replace(/\n/g, '<br>');
-                    result.push(`<div class="bot-thought">${thoughtText}</div>`);
-                } else if (match[2]) {
+                    const robotName = match[2] || '智能助手';
+                    const thoughtText = match[1].replace(/\[THOUGHT\]\[[^\]]*\]/, '').trim().replace(/\n/g, '<br>');
+                    result.push(`<div class="bot-thought">${robotNameBadge(robotName)}${thoughtText}</div>`);
+                } else if (match[3]) {
                     // REPLY - 最终回复，使用突出颜色
-                    const replyText = match[2].replace(/\[REPLY[^\]]*\]/, '').trim().replace(/\n/g, '<br>');
+                    const robotName = match[4] || '智能助手';
+                    const replyText = match[3].replace(/\[REPLY\]\[[^\]]*\]/, '').trim().replace(/\n/g, '<br>');
                     
                     // 检查回复类型并应用不同样式
-                    let styledReply = replyText;
+                    let styledReply = `${robotNameBadge(robotName)}${replyText}`;
                     if (replyText.includes('预约成功') || replyText.includes('已为您预约')) {
                         // 成功消息
-                        styledReply = `<div class="bot-success">✅ ${replyText}</div>`;
+                        styledReply = `<div class="bot-success">${robotNameBadge(robotName)} ✅ ${replyText}</div>`;
                     } else if (replyText.includes('抱歉') || replyText.includes('失败') || replyText.includes('不空闲')) {
                         // 错误消息
-                        styledReply = `<div class="bot-error">❌ ${replyText}</div>`;
+                        styledReply = `<div class="bot-error">${robotNameBadge(robotName)} ❌ ${replyText}</div>`;
                     } else if (replyText.includes('请问') || replyText.includes('需要')) {
                         // 询问消息
-                        styledReply = `<div class="bot-info">💬 ${replyText}</div>`;
+                        styledReply = `<div class="bot-info">${robotNameBadge(robotName)} 💬 ${replyText}</div>`;
                     } else {
                         // 普通回复，使用突出的颜色
-                        styledReply = `<div class="bot-reply">${replyText}</div>`;
+                        styledReply = `<div class="bot-reply">${robotNameBadge(robotName)}${replyText}</div>`;
                     }
                     
                     result.push(styledReply);
@@ -601,7 +1236,7 @@
         }
     }
 
-    clearBtn.onclick = function() {
+    clearBtn.onclick = async function() {
         // 保留欢迎消息，只清除其他对话
         const welcomeMessage = chatBox.querySelector('.message.bot').cloneNode(true);
         chatBox.innerHTML = '';
@@ -609,6 +1244,16 @@
         
         // 重新设置lastBotBubble为null
         lastBotBubble = null;
+
+        // 关键：必须通知服务端开启新会话。
+        // 旧实现只清前端 DOM，服务端的预约槽位（时间/时长/顾问/项目）和账本
+        // 全部原封不动，于是"清空后"说一句"预约保险顾问"，就直接弹出上一单
+        // 残留的信息 —— 看起来像"用户没说就预约了"。
+        try {
+            await fetch('/chat/reset?new_session=true', { method: 'POST' });
+        } catch (e) {
+            console.warn('重置会话失败', e);
+        }
         
         // 聚焦输入框
         userInput.focus();

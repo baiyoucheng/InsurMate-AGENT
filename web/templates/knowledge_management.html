@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>知识库管理 - 海保智能客服</title>
+    <title>知识库管理 - 灵犀智能客服</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
@@ -468,7 +468,7 @@
     <div class="container">
         <div class="header">
             <h2><i class="fas fa-brain"></i> 知识库管理系统</h2>
-            <p>管理海保保险知识库，测试智能检索功能</p>
+            <p>管理知识库，测试智能检索功能</p>
         </div>
         
         <div class="content">
@@ -489,6 +489,10 @@
                 <div class="stat-card">
                     <div class="stat-number" id="categoryCount">-</div>
                     <div class="stat-label">知识分类数</div>
+                </div>
+                <div class="stat-card" id="systemStatusCard" style="display:none;">
+                    <div class="stat-number" id="retrieverStatus" style="font-size:18px;">-</div>
+                    <div class="stat-label" id="retrieverSub" style="font-size:12px; opacity:0.8;">检索来源</div>
                 </div>
             </div>
             
@@ -621,6 +625,24 @@
         function updateStats(data) {
             document.getElementById('totalCount').textContent = data.total_count;
             document.getElementById('categoryCount').textContent = data.categories.length;
+
+            // 系统状态卡（RAG 主库 + 降级库 + 模型）
+            const card = document.getElementById('systemStatusCard');
+            if (data.retriever_source || data.chat_model) {
+                const srcMap = {
+                    'prism_mcp': 'Prism-RAG',
+                    'local_faiss': '本地FAISS',
+                    'local_keyword': '关键词降级',
+                    'none': '未检索'
+                };
+                const src = srcMap[data.retriever_source] || data.retriever_source || '未检索';
+                const srcStatus = data.prism_reachable ? '🟢' : (data.index_ready ? '🟡' : '🔴');
+                document.getElementById('retrieverStatus').textContent = `${srcStatus} ${src}`;
+                document.getElementById('retrieverSub').innerHTML =
+                    `主库 电话中心库 ｜ 降级库 ${data.total_count || 0} 条<br>` +
+                    `<span style="opacity:0.65">模型 ${data.chat_model || '--'} / 向量 ${data.embedding_model || '--'}</span>`;
+                card.style.display = 'block';
+            }
         }
         
         // 渲染概览页面

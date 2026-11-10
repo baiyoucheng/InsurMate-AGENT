@@ -65,7 +65,7 @@ class UnrelatedHandler:
         
         # 生成流式回复
         reply = self._get_next_reply()
-        yield "[REPLY][智能客服]"
+        yield "[REPLY][归类机器人]"
         for char in reply:
             yield char
     

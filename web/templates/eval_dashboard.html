@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>评测看板 - 灵犀智能客服</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+            min-height: 100vh; color: #e6edf3; padding: 24px;
+        }
+        .container { max-width: 1280px; margin: 0 auto; }
+        .header {
+            background: linear-gradient(135deg, #161b22 0%, #1f2937 100%);
+            border: 1px solid #30363d; border-radius: 16px; padding: 26px 30px;
+            margin-bottom: 20px; position: relative; overflow: hidden;
+        }
+        .header::before {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(88,166,255,0.05), transparent);
+            animation: shimmer 3s infinite;
+        }
+        @keyframes shimmer {
+            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+        .header h1 { font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+        .header h1 i { color: #58a6ff; }
+        .header p { font-size: 13px; color: #8b949e; margin-top: 8px; }
+        .nav-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .nav-btn {
+            background: #21262d; border: 1px solid #30363d; color: #c9d1d9;
+            padding: 9px 18px; border-radius: 20px; cursor: pointer; font-size: 13px;
+            display: inline-flex; align-items: center; gap: 7px; transition: all 0.16s;
+            text-decoration: none; font-family: inherit;
+        }
+        .nav-btn:hover { border-color: #58a6ff; color: #e6edf3; }
+        .nav-btn i { color: #58a6ff; }
+
+        /* 闸门横幅 */
+        .gate-banner {
+            border-radius: 14px; padding: 18px 24px; margin-bottom: 20px;
+            display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+            border: 1px solid #30363d; background: rgba(33,38,45,0.6);
+        }
+        .gate-banner.ok { border-color: rgba(46,160,67,0.5); background: rgba(35,134,54,0.12); }
+        .gate-banner.fail { border-color: rgba(248,81,73,0.5); background: rgba(218,54,51,0.12); }
+        .gate-title { font-size: 15px; font-weight: 600; }
+        .gate-list { display: flex; gap: 10px; flex-wrap: wrap; }
+        .gate-chip {
+            font-size: 12px; padding: 5px 12px; border-radius: 14px;
+            background: #21262d; border: 1px solid #30363d; color: #8b949e;
+        }
+        .gate-chip.pass { border-color: #2ea043; color: #3fb950; background: rgba(35,134,54,0.15); }
+        .gate-chip.fail { border-color: #da3633; color: #f85149; background: rgba(218,54,51,0.15); }
+        .gate-chip.none { opacity: 0.6; }
+
+        /* 套件卡片 */
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-bottom: 20px; }
+        .stat-card {
+            background: rgba(33,38,45,0.9); border: 1px solid #30363d; border-radius: 12px;
+            padding: 20px; position: relative; overflow: hidden;
+        }
+        .stat-card:hover { border-color: #58a6ff; }
+        .stat-name { font-size: 12px; color: #8b949e; margin-bottom: 10px; }
+        .stat-value { font-size: 30px; font-weight: 700; color: #3fb950; line-height: 1; }
+        .stat-value.warn { color: #d29922; }
+        .stat-value.bad { color: #f85149; }
+        .stat-meta { font-size: 11px; color: #6e7681; margin-top: 10px; line-height: 1.6; }
+        .spark { margin-top: 12px; height: 34px; }
+
+        /* 区块 */
+        .section {
+            background: rgba(22,27,34,0.95); border: 1px solid #30363d;
+            border-radius: 14px; padding: 22px; margin-bottom: 20px;
+        }
+        .section h2 { font-size: 15px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+        .section h2 i { color: #58a6ff; font-size: 14px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th {
+            text-align: left; padding: 10px 12px; color: #8b949e; font-weight: 600;
+            border-bottom: 1px solid #30363d; background: rgba(33,38,45,0.6); font-size: 12px;
+        }
+        td { padding: 10px 12px; border-bottom: 1px solid rgba(48,54,61,0.5); color: #c9d1d9; }
+        tr:hover td { background: rgba(56,139,253,0.06); }
+        .pass-text { color: #3fb950; font-weight: 600; }
+        .fail-text { color: #f85149; font-weight: 600; }
+        .empty { color: #6e7681; font-size: 13px; padding: 16px 0; text-align: center; }
+        .detail-cell { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+        .detail-cell.expanded { white-space: pre-wrap; max-width: none; word-break: break-all; }
+        .toolbar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+        .toolbar select, .toolbar input {
+            background: #0d1117; border: 1px solid #30363d; color: #e6edf3;
+            padding: 7px 11px; border-radius: 8px; font-size: 12.5px; font-family: inherit;
+        }
+        .btn {
+            background: #238636; color: #fff; border: 1px solid #2ea043;
+            padding: 7px 16px; border-radius: 8px; cursor: pointer; font-size: 12.5px;
+            font-family: inherit;
+        }
+        .btn:hover { background: #2ea043; }
+        .btn.ghost { background: transparent; border-color: #30363d; color: #8b949e; }
+        .btn.ghost:hover { color: #e6edf3; border-color: #58a6ff; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1><i class="fas fa-chart-bar"></i> 评测看板</h1>
+        <p>评估驱动开发（EDD）· 组件级 / 集成级 / 发布闸门 / 消融实验</p>
+    </div>
+
+    <div class="nav-bar">
+        <a class="nav-btn" href="/"><i class="fas fa-comments"></i> 聊天</a>
+        <a class="nav-btn" href="/memory"><i class="fas fa-brain"></i> 记忆管理</a>
+        <a class="nav-btn" href="/knowledge"><i class="fas fa-database"></i> 知识库</a>
+        <button class="nav-btn" id="refresh-btn"><i class="fas fa-sync"></i> 刷新</button>
+    </div>
+
+    <!-- 发布闸门 -->
+    <div class="gate-banner" id="gate-banner">
+        <div class="gate-title"><i class="fas fa-shield-alt"></i> 发布闸门</div>
+        <div class="gate-list" id="gate-list"><span class="gate-chip none">加载中…</span></div>
+    </div>
+
+    <!-- 套件卡片 -->
+    <div class="stats" id="suite-cards"></div>
+
+    <!-- 消融对比 -->
+    <div class="section">
+        <h2><i class="fas fa-flask"></i> 消融实验（composite 子 Agent ON / OFF）</h2>
+        <div id="ablation-box"><div class="empty">尚无消融报告</div></div>
+    </div>
+
+    <!-- 报告列表 -->
+    <div class="section">
+        <h2><i class="fas fa-file-alt"></i> 评测报告</h2>
+        <div class="toolbar">
+            <select id="suite-filter">
+                <option value="">全部套件</option>
+                <option value="component_intent">意图分类</option>
+                <option value="component_appointment_extract">预约抽取</option>
+                <option value="component_rag_retrieval">RAG 检索</option>
+                <option value="e2e_multi_turn">端到端多轮</option>
+                <option value="multi_agent_handoff">多 Agent 交接</option>
+                <option value="multi_agent_ablation">跨域消融</option>
+            </select>
+            <button class="btn ghost" id="filter-btn">筛选</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>时间</th><th>套件</th><th>通过率</th><th>用例</th>
+                    <th>模型</th><th>GIT</th><th>文件</th>
+                </tr>
+            </thead>
+            <tbody id="report-body">
+                <tr><td colspan="7" class="empty">加载中…</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+const SUITE_LABELS = {
+    'component_intent': '意图分类',
+    'component_appointment_extract': '预约抽取',
+    'component_rag_retrieval': 'RAG 检索',
+    'e2e_multi_turn': '端到端多轮',
+    'multi_agent_handoff': '多 Agent 交接',
+    'multi_agent_ablation': '跨域消融',
+};
+
+function rateClass(rate) {
+    if (rate === null || rate === undefined) return '';
+    if (rate >= 0.9) return '';
+    if (rate >= 0.7) return 'warn';
+    return 'bad';
+}
+
+function sparkline(history) {
+    if (!history || history.length < 2) return '';
+    const pts = history.map(h => h.pass_rate);
+    const w = 190, hgt = 30, max = 1, min = 0;
+    const step = w / Math.max(1, pts.length - 1);
+    const coords = pts.map((v, i) => {
+        const x = i * step;
+        const y = hgt - ((v - min) / (max - min)) * hgt;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    return `<svg class="spark" width="${w}" height="${hgt}" viewBox="0 0 ${w} ${hgt}">
+        <polyline points="${coords}" fill="none" stroke="#58a6ff" stroke-width="1.6"/>
+    </svg>`;
+}
+
+async function loadSummary() {
+    const resp = await fetch('/api/eval/summary');
+    const data = await resp.json();
+
+    // 闸门横幅
+    const banner = document.getElementById('gate-banner');
+    const list = document.getElementById('gate-list');
+    banner.classList.remove('ok', 'fail');
+    if (data.overall_pass) banner.classList.add('ok');
+    else if (data.gates.some(g => g.passed === false)) banner.classList.add('fail');
+    list.innerHTML = data.gates.map(g => {
+        const cls = g.passed === false ? 'fail' : (g.passed ? 'pass' : 'none');
+        const txt = g.rate === null ? '缺报告'
+            : `${(g.rate * 100).toFixed(1)}% / ${(g.threshold * 100).toFixed(0)}%`;
+        const warn = g.stale ? '（旧报告）' : '';
+        return `<span class="gate-chip ${cls}">${g.label} ${txt}${warn}</span>`;
+    }).join('');
+
+    // 套件卡
+    const cards = document.getElementById('suite-cards');
+    if (!data.suites.length) {
+        cards.innerHTML = '<div class="empty">尚无评测报告，请先运行 eval/run_component_eval.py</div>';
+        return;
+    }
+    cards.innerHTML = data.suites.map(s => {
+        const latest = s.latest;
+        // 主数字用多轮均值（若有多轮数据），旁边显示最新单轮，避免"一次幸运首轮"掩盖波动
+        const meanRate = latest && latest.mean_pass_rate !== null && latest.mean_pass_rate !== undefined
+            ? latest.mean_pass_rate : (latest ? latest.pass_rate : null);
+        const singleRate = latest ? latest.pass_rate : null;
+        const meta = latest && latest.meta ? latest.meta : {};
+        const lat = latest && latest.latency_ms ? latest.latency_ms : {};
+        const passed = latest ? latest.passed : 0;
+        const total = latest ? latest.total : 0;
+        const nRuns = latest && latest.n_runs ? latest.n_runs : 1;
+        const staleBadge = latest && latest.stale
+            ? '<span style="color:#d29922">⚠ 旧代码的报告</span><br>' : '';
+        const ft = latest && latest.failure_types && Object.keys(latest.failure_types).length
+            ? '<br>失败类型：' + Object.entries(latest.failure_types)
+                .map(([k, v]) => `${k}×${v}`).join('、') : '';
+        return `<div class="stat-card">
+            <div class="stat-name">${SUITE_LABELS[s.suite] || s.suite}</div>
+            <div class="stat-value ${rateClass(meanRate)}">${meanRate === null ? '-' : (meanRate * 100).toFixed(1) + '%'}</div>
+            <div class="stat-meta">
+                ${passed}/${total} 用例 · ${nRuns} 轮（均值口径）${nRuns > 1 && singleRate !== null
+                    ? `<br>最新单轮 ${(singleRate * 100).toFixed(1)}%` : ''}<br>
+                ${staleBadge}
+                ${meta.chat_model || '-'} · ${meta.git_sha || '-'}
+                ${lat.p95 ? '<br>P95 ' + lat.p95 + 's' : ''}
+                ${ft}
+            </div>
+            ${sparkline(s.history)}
+        </div>`;
+    }).join('');
+}
+
+async function loadAblation() {
+    const box = document.getElementById('ablation-box');
+    try {
+        const resp = await fetch('/api/eval/ablation');
+        const data = await resp.json();
+        if (!data.available) {
+            box.innerHTML = '<div class="empty">尚无消融报告（运行 eval/run_multi_agent_eval.py --ablate memory）</div>';
+            return;
+        }
+        if (!data.rows.length) {
+            box.innerHTML = '<div class="empty">消融报告为空</div>';
+            return;
+        }
+        box.innerHTML = `<table>
+            <thead><tr><th>用例</th><th>触发</th><th>知识</th><th>预约</th><th>耗时</th><th>结果</th></tr></thead>
+            <tbody>${data.rows.map(r => `<tr>
+                <td>${r.case_id || '-'}</td>
+                <td>${r.triggered ? '✓' : '✗'}</td>
+                <td>${r.has_knowledge ? '✓' : '✗'}</td>
+                <td>${r.has_booking ? '✓' : '✗'}</td>
+                <td>${r.elapsed_s != null ? r.elapsed_s + 's' : '-'}</td>
+                <td class="${r.passed ? 'pass-text' : 'fail-text'}">${r.passed ? '通过' : '失败'}</td>
+            </tr>`).join('')}</tbody>
+        </table>`;
+    } catch (e) {
+        box.innerHTML = '<div class="empty">加载失败</div>';
+    }
+}
+
+async function loadReports() {
+    const suite = document.getElementById('suite-filter').value;
+    const url = '/api/eval/reports' + (suite ? '?suite=' + encodeURIComponent(suite) : '');
+    const resp = await fetch(url);
+    const data = await resp.json();
+    const body = document.getElementById('report-body');
+    if (!data.reports.length) {
+        body.innerHTML = '<tr><td colspan="7" class="empty">暂无报告</td></tr>';
+        return;
+    }
+    body.innerHTML = data.reports.slice().reverse().map(r => {
+        const meta = r.meta || {};
+        return `<tr>
+            <td>${(r.finished_at || '').replace('T', ' ').slice(0, 19)}</td>
+            <td>${SUITE_LABELS[r.suite] || r.suite}</td>
+            <td class="${r.pass_rate >= 0.8 ? 'pass-text' : (r.pass_rate < 0.5 ? 'fail-text' : '')}">
+                ${(r.pass_rate * 100).toFixed(1)}%
+            </td>
+            <td>${r.passed}/${r.total}</td>
+            <td>${meta.chat_model || '-'}</td>
+            <td>${meta.git_sha || '-'}</td>
+            <td class="detail-cell" onclick="this.classList.toggle('expanded')">${r.file}</td>
+        </tr>`;
+    }).join('');
+}
+
+document.getElementById('refresh-btn').onclick = () => { loadSummary(); loadReports(); loadAblation(); };
+document.getElementById('filter-btn').onclick = loadReports;
+
+loadSummary();
+loadReports();
+loadAblation();
+</script>
+</body>
+</html>

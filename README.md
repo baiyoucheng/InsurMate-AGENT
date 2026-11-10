@@ -1,6 +1,6 @@
 # InsurMate-AGENT
 
-InsurMate-AGENT 是一个基于多 Agent 协作架构的智能预约与咨询系统。项目基于 FastAPI、LangChain、FAISS、SQLite 和多 Agent 协作架构，实现了意图识别、RAG 知识问答、顾问智能匹配、预约管理、客户行为分析和个性化提醒等能力。
+InsurMate-AGENT（灵犀智能客服）是一个基于多 Agent 协作架构的智能预约与咨询系统。项目基于 FastAPI、LangChain 1.x（LangGraph）、FAISS、SQLite 和多 Agent 协作架构，实现了意图识别、RAG 知识问答（支持 Prism RAG MCP 接入）、顾问智能匹配、预约管理、客户行为分析、分层记忆系统、运行时 Skill 机制、跨域只读子 Agent 编排与 Agent 评估体系等能力。
 
 这个项目的核心目标不是只做一个普通的预约表单，而是尝试把智能客服日常需要处理的高频工作自动化：理解用户想咨询还是预约，判断服务偏好，匹配顾问，检查可用时间，生成预约结果，并在必要时结合天气、历史行为和偏好数据给出更贴近用户的提醒与推荐。
 
@@ -19,6 +19,11 @@ InsurMate-AGENT 是一个基于多 Agent 协作架构的智能预约与咨询系
 - **Embedding 缓存优化**：通过数据库缓存和文件缓存减少重复向量计算，提高知识检索性能。
 - **数据管理能力**：支持知识库、顾问信息和用户行为数据的增删改查，并在数据变化后自动维护索引。
 - **日志与兜底机制**：保留关键处理过程日志，在信息不足或异常情况下提供更稳定的降级处理。
+- **记忆系统（仿 Claude Code，全链路接通）**：对话账本（Transcript）每轮落库并**注入 LLM prompt**（修复多轮失忆）；长期记忆按 user/feedback/project/reference 四类自动提取；每次调用前组装「历史摘要 + 最近对话 + 长期记忆」三段式上下文；四层压缩（Snip 保留原文 → MicroCompact 时间驱动清理 → Collapse 异步准备/同步应用 → AutoCompact LLM 摘要 + 熔断）。可在 `/memory` 页面查看记忆与注入预览。
+- **运行时 Skill 机制**：`skills/` 目录定义业务技能（知识咨询/天气提醒/客户回访），SkillManager 按 frontmatter 渐进式匹配与加载，把行为规范从硬编码 prompt 解耦为可独立迭代的能力包。
+- **跨域任务编排（4 个只读 WorkerSubAgent）**：主调度器识别「同时问知识 + 要预约」的复合任务后，并行 fork 知识/顾问/记忆/历史四个只读子 Agent，合并结果后由主链路输出「知识答案 + 顾问建议 + 是否预约」。子 Agent 不持状态、不写库，可由设置面板逐个开关（支持消融实验）。
+- **Agent 评估体系（EDD）**：六套件评估（意图/抽取/RAG/端到端/交接/消融）+ 发布闸门（`eval/release_gate.py`，均值口径、缺报告即失败），评估驱动开发，每次改动跑回归。
+- **Prism RAG MCP 接入**：通过 MCP 协议调用 Prism 独立 RAG 服务（混合检索+重排），不可用时自动降级本地 FAISS / 关键词匹配。
 
 ## 系统架构
 
@@ -73,15 +78,16 @@ DB Layer
 咨询 Agent 负责知识问答场景，使用 RAG 流程从知识库中检索相关内容，再结合大模型生成回答。
 
 ```text
-任务分类 → 知识检索 → FAISS 相似度搜索 → 流式回答
+任务分类 → 知识检索（Prism MCP 优先 → 本地 FAISS 降级）→ 复杂问题 fork 子 Agent → 流式回答
 ```
 
 主要职责：
 
 - 区分咨询问题类型
-- 从知识库检索相关内容
-- 构建提示词
-- 生成自然语言回答
+- 从知识库检索相关内容（**Prism RAG MCP 优先，三级降级**）
+- 复杂问题**动态 fork 子 Agent** 做拆分检索与综合，只回传摘要
+- 命中业务 **Skill**（knowledge-consult）时注入技能指引
+- 构建提示词、生成自然语言回答
 
 ### Appointment Agent
 
@@ -138,14 +144,17 @@ Agent 负责智能流程，Service 负责业务逻辑，Repository 负责数据�
 ## 技术栈
 
 - **后端框架**：FastAPI、Uvicorn
-- **AI 框架**：LangChain
-- **大模型接入**：兼容 OpenAI 格式的模型提供商，例如 Qwen、DeepSeek、Zhipu、OpenAI、Azure OpenAI
-- **向量检索**：FAISS
-- **数据库**：SQLite、SQLAlchemy
-- **RAG 能力**：Embedding、向量索引、知识库检索、提示词构建
+- **AI 框架**：LangChain 1.x（LangGraph `create_agent`，取代旧版 AgentExecutor）
+- **大模型接入**：兼容 OpenAI 格式的模型提供商，例如 Qwen、DeepSeek（`deepseek-flash`）、Zhipu、OpenAI、Azure OpenAI
+- **向量检索**：FAISS（本地知识库）+ Prism RAG（外部混合检索）
+- **数据库**：SQLite、SQLAlchemy（含对话账本、长期记忆表）
+- **RAG 能力**：Embedding（智谱 Embedding-3）、向量索引、MCP 检索、提示词构建
 - **流式响应**：Python AsyncGenerator
-- **前端页面**：Jinja2 模板、静态 CSS
-- **外部服务扩展**：MCP，用于天气等外部信息接入
+- **前端页面**：Jinja2 模板、静态 CSS（深色 GitHub 风格）
+- **外部服务扩展**：MCP（Prism RAG 知识检索 / OpenWeather 天气）
+- **记忆系统**：对话账本（Transcript）+ 长期记忆（Memdir 四类）+ 四层压缩
+- **Skill 机制**：运行时业务技能（`skills/` + SkillManager 渐进式披露）
+- **评估体系**：六套件评估脚本 + 发布闸门（EDD）
 - **配置管理**：python-dotenv
 - **后台任务**：schedule
 
@@ -158,31 +167,48 @@ InsurMate-AGENT/
 │   ├── consultant_agent.py          # RAG 咨询 Agent
 │   ├── appointment_agent.py         # 智能预约 Agent
 │   ├── user_behavior_agent.py       # 用户行为分析 Agent
+│   ├── skill_manager.py             # 运行时 Skill 管理器（渐进式披露）
+│   ├── composite/                   # 跨域只读并行编排
+│   │   ├── orchestrator.py          # 编排器（asyncio.gather 并行 + 单点失败隔离）
+│   │   └── workers/                 # 4 个只读子 Agent（知识/顾问/记忆/历史）
 │   ├── task_classification/         # 意图识别、状态管理、路由逻辑
 │   ├── consultant/                  # 知识检索、提示词、回答生成
+│   │   ├── mcp_client.py            # Prism RAG MCP 客户端（stdio）
+│   │   └── knowledge_retriever.py   # 三级降级检索（Prism→FAISS→关键词）
 │   ├── appointment/                 # 预约解析、顾问匹配、消息构建
 │   └── user_behavior/               # 行为记录、偏好管理、模式分析
 ├── api/                             # API 编排层
 │   ├── appointment.py               # 预约接口
 │   ├── consultation.py              # 咨询接口
 │   ├── task.py                      # 任务分类接口
-│   ├── chat_handler.py              # 流式聊天处理
+│   ├── chat_handler.py              # 流式聊天处理（记忆账本接入）
 │   ├── technician.py                # 顾问管理接口
 │   ├── knowledge.py                 # 知识库管理接口
+│   ├── system_status.py             # 系统状态接口（模型/检索来源/跨域开关）
+│   ├── memory.py                    # 记忆管理接口（含 context-preview）
+│   ├── eval_api.py                  # 评测看板接口（趋势/闸门/消融）
 │   └── user_behavior_analysis.py    # 用户行为分析接口
 ├── services/                        # 业务逻辑层
 │   ├── appointment_service.py       # 预约业务逻辑
-│   ├── knowledge_service.py         # 知识库管理
+│   ├── knowledge_service.py         # 知识库管理（向量/关键词降级）
+│   ├── memory_service.py            # 记忆服务（账本+长期记忆+四层压缩）
 │   ├── recommendation_service.py    # 推荐逻辑
 │   ├── technician_service.py        # 顾问信息管理
-│   ├── text_embedding.py            # Embedding 与向量处理
+│   ├── text_embedding.py            # Embedding 与向量处理（含降级匹配）
 │   └── user_behavior_service.py     # 用户行为服务
 ├── db/                              # 数据持久化层
-│   ├── models.py                    # SQLAlchemy 模型
+│   ├── models.py                    # SQLAlchemy 模型（含对话账本/长期记忆表）
 │   ├── db_router.py                 # 数据库路由
 │   ├── local_db.py                  # 本地数据库操作
 │   ├── base/                        # 数据库基础接口
-│   └── repositories/                # Repository 数据访问封装
+│   └── repositories/                # Repository 数据访问封装（含 conversation/memory）
+├── skills/                          # 运行时业务技能（SKILL.md + frontmatter）
+│   ├── knowledge-consult/           # 知识咨询技能
+│   ├── weather-reminder/            # 天气提醒技能
+│   └── followup-recall/             # 客户回访技能
+├── evalsets/                        # 评测集（JSONL：意图/抽取/RAG/端到端）
+├── eval/                            # 评估体系（组件/端到端/多Agent/发布闸门）
+├── eval_reports/                    # 评估报告输出
 ├── config/                          # 配置模块
 │   ├── constants.py                 # 常量与枚举
 │   ├── database.py                  # 数据库配置
@@ -190,11 +216,13 @@ InsurMate-AGENT/
 │   ├── settings.py                  # 应用配置
 │   └── time_config.py               # 时间与排班配置
 ├── web/                             # Web 页面层
-│   ├── routes.py                    # 页面路由
-│   ├── templates/                   # HTML 模板
+│   ├── routes.py                    # 页面路由（含 /chat/reset）
+│   ├── templates/                   # HTML 模板（深色 GitHub 风格）
 │   └── static/                      # 静态资源
 ├── data/                            # 数据库与缓存目录
-├── tests/                           # 测试用例
+├── tests/                           # 测试用例（unit/integration/live 分层）
+├── conftest.py                      # pytest 隔离配置
+├── pyproject.toml                   # 项目配置 + pytest markers
 ├── app.py                           # 应用入口
 ├── requirements.txt                 # Python 依赖
 ├── .env.example                     # 环境变量模板
@@ -250,15 +278,31 @@ Copy-Item .env.example .env
 然后在 `.env` 中填写模型和数据库配置。项目支持 OpenAI 兼容格式的大模型与 Embedding 服务。
 
 ```env
-MODEL_PROVIDER=qwen
-LLM_API_KEY=your_llm_api_key_here
-LLM_BASE_URL=your_openai_compatible_chat_base_url_here
-LLM_MODEL=your_chat_model_name_here
+# ===== 对话模型（DeepSeek）=====
+MODEL_PROVIDER=openai-compatible
+LLM_API_KEY=your_deepseek_api_key
+LLM_BASE_URL=https://api.deepseek.com/v1
+LLM_MODEL=deepseek-flash
 
-EMBEDDING_PROVIDER=qwen
-EMBEDDING_API_KEY=your_embedding_api_key_here
-EMBEDDING_BASE_URL=your_openai_compatible_embedding_base_url_here
-EMBEDDING_MODEL=your_embedding_model_name_here
+# ===== Embedding（智谱，DeepSeek 不提供通用 embedding）=====
+EMBEDDING_PROVIDER=openai-compatible
+EMBEDDING_API_KEY=your_zhipu_api_key
+EMBEDDING_BASE_URL=https://open.bigmodel.cn/api/paas/v4
+EMBEDDING_MODEL=Embedding-3
+
+# ===== Prism RAG（MCP 接入，可选；不可用时自动降级本地 FAISS）=====
+PRISM_ENABLED=true
+PRISM_BASE_URL=http://127.0.0.1:5001
+PRISM_USERNAME=admin
+PRISM_PASSWORD=your_prism_admin_password
+PRISM_MCP_SCRIPT=E:/Projects/Prism/Prism/mcp_server/prism_mcp_server.py
+
+# ===== 天气（预约成功提示用，可选）=====
+OPENWEATHER_API_KEY=your_openweather_api_key_here
+
+# ===== 可选：DeepSeek 思考模式（默认关闭，开启提升推理但增加延迟）=====
+# LLM_THINKING_ENABLED=true
+# LLM_REASONING_EFFORT=high
 
 DATABASE_URL=sqlite:///./data/insurmate.db
 
@@ -299,6 +343,45 @@ pytest
 pytest tests/test_task_classification_agent.py
 ```
 
+测试分层（pyproject.toml markers）：
+
+```bash
+pytest -m unit          # 纯单元测试（不依赖 LLM）
+pytest -m integration   # 集成测试（真实 LLM）
+pytest -m "not live"    # 默认快速回归
+```
+
+## 评估体系（EDD）
+
+项目采用**评估驱动开发**：先定义成功标准（评测集 + 阈值），再实现功能；每次改动跑评估回归，发布闸门不达标即阻塞。
+
+评估覆盖六个套件：意图分类、预约抽取、RAG 检索、端到端多轮、多 Agent 交接、跨域消融。每个用例都带 `failure_type`，失败可归因到具体组件；报告自动记录 `run_id` / `git_sha` / 模型 / 检索配置，保证可追溯。
+
+```bash
+# 组件级评估（意图分类 / 预约抽取 / RAG 检索）
+python eval/run_component_eval.py
+
+# 端到端多轮评估（先启动服务：uvicorn app:app --port 8765）
+python eval/run_e2e_eval.py --base-url http://127.0.0.1:8765
+
+# 多 Agent 协作评估（交接轨迹 + 消融）
+python eval/run_multi_agent_eval.py --base-url http://127.0.0.1:8765
+
+# 发布闸门（读取最新报告，按阈值判定能否上线）
+python eval/release_gate.py
+```
+
+评测集位于 `evalsets/*.jsonl`，运行结果写入 `eval_reports/`（不入库）。在线可用 `/eval` 页面查看闸门状态、趋势与失败明细。
+
+## Harness 工程
+
+本项目采用 **Harness（编排工程）** 方法论开发：先建"指令 / 工具 / 验证 / 反馈"四层外壳，再让 AI 在约束内实现业务逻辑，使 Agent 行为可约束、可验证、可迭代。
+
+- 指令壳：`skills/*/SKILL.md` + 提示词（渐进式披露）
+- 工具壳：Prism MCP + 本地工具 + 三级降级
+- 验证壳：六套件评估 + 发布闸门 + 测试分层
+- 反馈壳：对话账本 + 长期记忆 + 四层压缩
+
 ## 主要页面
 
 - 首页聊天与预约入口：`web/templates/index.html`
@@ -306,20 +389,12 @@ pytest tests/test_task_classification_agent.py
 - 顾问管理：`web/templates/technician.html`
 - 顾问排班：`web/templates/technician_schedule.html`
 - 用户行为分析：`web/templates/user_behavior_analysis.html`
+- 记忆管理：`web/templates/memory_management.html`（账本 / 长期记忆 / 注入预览）
+- 评测看板：`web/templates/eval_dashboard.html`（闸门 / 趋势 / 消融 / 明细）
 
 ## 后续规划
 
-### 更强的 Agent 自主能力
-
-- 增加 Agent 自我反思机制，让系统能够评估回答质量和预约成功率。
-- 引入更完整的多轮推理链，提升复杂预约和冲突处理能力。
-- 根据真实用户反馈优化推荐策略。
-
-### 更完整的多 Agent 协作
-
-- 增加 Agent-to-Agent 通信机制，减少所有任务都依赖主分类器转发的问题。
-- 将用户行为 Agent 的后台分析能力做得更稳定，支持定时任务和主动触达。
-- 把预约、推荐、咨询之间的上下文记忆打通得更自然。
+> 注：自我反思（→评估体系）、上下文记忆（→记忆系统）、多 Agent 协作（→跨域只读子 Agent 编排）等能力已在当前版本落地，以下为剩余规划。
 
 ### 生产化能力
 

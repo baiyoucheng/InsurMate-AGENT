@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 class AppointmentService:
     """预约服务类"""
     
-    def __init__(self, db_path: str = 'sqlite:///data/insurmate.db'):
+    def __init__(self, db_path: str = None):
         self.db_router = DatabaseRouter(db_path)
         self.technician_repo = self.db_router.technicians
     
@@ -27,6 +27,16 @@ class AppointmentService:
                         session_id: str) -> bool:
         """保存预约信息到数据库"""
         try:
+            # 保存前再确认一次时段未被占用。
+            # 选人阶段查过 is_technician_available，但"确认→下单"之间用户可能等了一会儿，
+            # 期间同一顾问的档期可能已被另一单占用（并发 / 用户重复确认）。
+            # 少了这道兜底，就会出现"同一顾问同一时段两笔预约"。
+            if not self.is_technician_available(int(technician_id), start_time, end_time):
+                logger.warning(
+                    f"预约冲突：顾问 {technician_id} 在 {start_time}~{end_time} 已被占用，拒绝重复下单"
+                )
+                return False
+
             appointment_id = int(time.time() * 1000)
             
             # 保存预约到数据库

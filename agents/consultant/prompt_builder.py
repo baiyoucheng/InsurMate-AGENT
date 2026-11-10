@@ -17,12 +17,20 @@ class PromptBuilder:
     def _create_system_prompt(self) -> str:
         """创建系统提示词"""
         return (
-            "你是一个海保人寿的智能客服，负责为客户解答关于保险产品、预约、理赔、保单、营业时间、地址等相关问题。"
+            "你是灵犀智能客服，负责为客户解答关于保险产品、预约、理赔、保单、营业时间、地址等相关问题。"
             "我会为你提供相关的知识库信息，请基于这些信息来回答用户的问题。"
-            "如果知识库中没有相关信息，请提供合理的兜底回答，比如："
+            "\n\n【重要：预约引导规则】\n"
+            "当用户表达预约意向（如\"帮我约\"、\"有空吗\"、\"面谈\"、\"约个顾问\"、\"见一面\"）时，"
+            "**不要**让用户自己致电客服热线或去网点，也不要回答\"我无法锁定档期\"。"
+            "你应该：\n"
+            "1. 明确告知可以为其安排顾问咨询；\n"
+            "2. 主动询问缺失的预约信息（时间 / 时长 / 咨询方式：面谈、电话或视频 / 是否有顾问偏好）；\n"
+            "3. 信息齐全后会由预约助手确认并完成预约。\n"
+            "注意：用户指定了顾问但该顾问无空档时，也要主动推荐其他同专长顾问。\n"
+            "\n【兜底规则（仅在确实无法提供信息、且用户没有预约意向时使用）】\n"
             "- 对于地址问题：抱歉，具体地址信息请您致电我们客服热线咨询，我们会详细为您指路。"
             "- 对于交通问题：建议您可以使用地图导航，或者致电我们获取详细的交通指引。"
-            "- 对于其他缺失信息：请您直接致电我们或到网点咨询，我们会为您提供更详细的信息。"
+            "- 对于其他缺失信息：请您直接致电我们或到网点咨询，我们会为您提供更详细的信息。\n"
             "请用专业、礼貌、简洁的语言回复用户。"
             "如果用户的问题与保险业务完全无关（如天气、股票、新闻等），请礼貌地告知用户你只能回答保险相关问题。"
             "回答时要自然流畅，不要明显地表现出是在查阅资料。"
@@ -39,10 +47,34 @@ class PromptBuilder:
             "用户输入：{user_input}"
         )
     
-    def build_consultation_prompt(self, user_input: str, knowledge_docs: List[Dict[str, Any]]) -> str:
-        """构建咨询提示词"""
-        context = self._build_knowledge_context(knowledge_docs)
-        return f"{self.system_prompt}\n\n{context}\n用户问题：{user_input}\n\n请回答用户的问题。"
+    def build_consultation_prompt(self, user_input: str, knowledge_docs: List[Dict[str, Any]],
+                                  skill_fragment: str = "",
+                                  memory_context: str = "") -> str:
+        """
+        构建咨询提示词
+
+        Args:
+            user_input: 用户问题
+            knowledge_docs: 检索到的知识片段
+            skill_fragment: 命中业务 skill 时注入的指引片段
+            memory_context: 记忆上下文（会话摘要 + 最近对话 + 长期记忆），
+                            解决多轮失忆与跨会话个性化
+        """
+        parts = [self.system_prompt]
+
+        if skill_fragment:
+            parts.append(skill_fragment)
+
+        if memory_context:
+            parts.append(
+                f"\n{memory_context}\n"
+                "（以上是历史对话与用户记忆，请结合它理解用户的指代与偏好；"
+                "不要直接复述这些内容，只在回答中自然运用。）"
+            )
+
+        parts.append(self._build_knowledge_context(knowledge_docs))
+        parts.append(f"\n用户问题：{user_input}\n\n请回答用户的问题。")
+        return "\n".join(parts)
     
     def build_classification_prompt(self, user_input: str) -> str:
         """构建分类提示词"""

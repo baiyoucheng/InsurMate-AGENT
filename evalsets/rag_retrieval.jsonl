@@ -1,0 +1,5 @@
+{"id": "rag-001", "query": "重疾险保障范围", "expected_keywords": ["重疾", "保障", "赔付"], "top_k": 3}
+{"id": "rag-002", "query": "百万医疗险免赔额", "expected_keywords": ["免赔额", "医疗", "报销"], "top_k": 3}
+{"id": "rag-003", "query": "理赔需要多久", "expected_keywords": ["理赔", "工作日", "结案"], "top_k": 3}
+{"id": "rag-004", "query": "公司地址在哪里", "expected_keywords": ["地址", "中关村", "网点"], "top_k": 3}
+{"id": "rag-005", "query": "年金险有什么特点", "expected_keywords": ["年金", "养老", "领取"], "top_k": 3}

@@ -19,16 +19,37 @@ class MessageBuilder:
             "preference": "请问您有特定的保险需求或偏好吗？比如重疾险、医疗险、车险等"
         }
     
-    def create_appointment_success_message(self, tech: Dict[str, Any]) -> str:
-        """创建预约成功消息"""
+    def create_appointment_success_message(self, tech: Dict[str, Any],
+                                          appointment_history: Dict[str, Any] = None) -> str:
+        """创建预约成功消息（含时间/时长/方式，避免用户无法确认预约细节）"""
+        detail = ""
+        if appointment_history:
+            parts = []
+            start_time = appointment_history.get("start_time")
+            duration = appointment_history.get("duration")
+            gender = appointment_history.get("gender")
+            project = appointment_history.get("project")
+            if start_time and start_time != "未知":
+                parts.append(f"时间：{start_time}")
+            if duration and duration != "未知":
+                parts.append(f"时长：{duration}")
+            if gender and gender not in ("未知", "无"):
+                parts.append(f"方式：{gender}")
+            if project and project != "未知":
+                parts.append(f"项目：{project}")
+            if parts:
+                detail = "\n预约详情：" + "｜".join(parts)
+
         # 检查是否是推荐顾问
         if tech.get('is_recommendation'):
             original_tech = tech.get('original_technician', {})
             return (f"\n已为您预约{tech['name']}顾问。预约成功！"
                     f"（原指定的{original_tech.get('name', '')}顾问时间冲突，{tech['name']}在相同领域同样专业）"
+                    f"{detail}"
                     "温馨提示：咨询时请携带有效身份证件，如已有保单请一并带来，便于顾问为您提供更精准的方案。\n")
         else:
             return (f"\n已为您预约{tech['name']}顾问。预约成功！"
+                    f"{detail}"
                     "温馨提示：咨询时请携带有效身份证件，如已有保单请一并带来，便于顾问为您提供更精准的方案。\n")
 
     def create_technician_recommendation_message(self, original_tech: Dict[str, Any], 
@@ -119,11 +140,11 @@ class MessageBuilder:
     
     def create_unrelated_message(self) -> str:
         """创建无关请求的消息"""
-        return "[REPLY][智能客服]抱歉，我无法处理这个问题。我只能帮您处理保险服务相关的预约。请问您需要预约服务吗？\n"
+        return "[REPLY][预约机器人]抱歉，我无法处理这个问题。我只能帮您处理保险服务相关的预约。请问您需要预约服务吗？\n"
     
     def create_parse_error_message(self) -> str:
         """创建解析错误消息"""
-        return "[REPLY][智能客服]\n解析失败，请重试。\n"
+        return "[REPLY][预约机器人]\n解析失败，请重试。\n"
     
     def create_save_failure_message(self) -> str:
         """创建保存失败消息"""

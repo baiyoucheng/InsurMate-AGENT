@@ -43,6 +43,64 @@ async def chat_endpoint(chat: ChatRequest):
             yield token
     return StreamingResponse(token_generator(), media_type="text/plain")
 
+@router.get("/eval", response_class=HTMLResponse, summary="评测看板页面")
+async def eval_page(request: Request):
+    """渲染评测看板（评估驱动开发）"""
+    return templates.TemplateResponse("eval_dashboard.html", {"request": request})
+
+@router.get("/memory", response_class=HTMLResponse, summary="记忆管理页面")
+async def memory_page(request: Request):
+    """渲染记忆管理（账本 / 长期记忆 / 注入预览）"""
+    return templates.TemplateResponse("memory_management.html", {"request": request})
+
+@router.post("/chat/reset", summary="重置会话状态")
+async def chat_reset_endpoint(new_session: bool = False):
+    """
+    重置会话。
+
+    - new_session=false（默认）：只重置状态机与槽位，保留账本（评估隔离用）
+    - new_session=true：**开启新会话** —— 换 session_id。
+      对应前端「清空对话」按钮：用户点它就是想重新开始，不该再被上一单的槽位
+      和机器人自己说过的话影响。
+
+      真实故障：点了「清空对话」后说"预约保险顾问"，直接弹出上一单残留的
+      "时间 14:00｜30 分钟｜面谈｜重疾险｜张伟" —— 用户什么都没说就被要求确认。
+      根因是按钮只清了前端 DOM，服务端槽位与账本原封不动。
+    """
+    import api.chat_handler as ch
+    import uuid
+    from api.chat_handler import task_agent
+    try:
+        task_agent.classification_processor.reset_conversation()
+        appt_agent = getattr(task_agent, "appointment_agent", None)
+        if appt_agent is not None and hasattr(appt_agent, "reset"):
+            appt_agent.reset()
+
+        if new_session:
+            old_sid = ch.global_session_id
+            ch.global_session_id = str(uuid.uuid4())
+            # Agent 内部也持有 session_id，必须一起换，
+            # 否则它们仍按旧会话读账本（账本里还有机器人自己说过的
+            # "和预约信息无关"，会继续污染解析器）
+            if appt_agent is not None:
+                appt_agent.session_id = ch.global_session_id
+                if hasattr(appt_agent, "chat_history"):
+                    appt_agent.chat_history.clear()
+            consult_agent = getattr(task_agent, "consultant_agent", None)
+            if consult_agent is not None:
+                consult_agent.session_id = ch.global_session_id
+            return {
+                "status": "ok",
+                "new_session": True,
+                "previous_session_id": old_sid,
+                "session_id": ch.global_session_id,
+            }
+
+        return {"status": "ok", "new_session": False,
+                "session_id": ch.global_session_id}
+    except Exception as e:
+        return {"status": "error", "detail": str(e)}
+
 @router.get("/user_behavior", response_class=HTMLResponse, summary="用户行为分析页面")
 async def user_behavior_page(request: Request):
     """用户行为分析页面"""
@@ -134,71 +192,23 @@ async def user_behavior_analysis_page(request: Request):
     """用户行为分析页面"""
     return templates.TemplateResponse("user_behavior_analysis.html", {"request": request})
 
-@router.get("/admin", response_class=HTMLResponse, summary="系统管理页面")
-async def admin_dashboard(request: Request):
-    """系统管理仪表板"""
-    try:
-        # 通过API层获取系统状态信息
-        from api.knowledge import get_all_knowledge
-        from api.technician import get_all_technicians
-        
-        # 获取知识库数据
-        knowledge_data = await get_all_knowledge()
-        knowledge_count = knowledge_data.get("total_count", 0)
-        categories = knowledge_data.get("categories", [])
-        
-        # 获取顾问数据
-        technicians = await get_all_technicians()
-        
-        # 数据库信息
-        db_info = {
-            "knowledge_count": knowledge_count,
-            "categories_count": len(categories),
-            "technicians_count": len(technicians),
-            "categories": categories
-        }
-        
-        return templates.TemplateResponse("admin_dashboard.html", {
-            "request": request,
-            "db_info": db_info,
-            "technicians": technicians[:5]  # 只显示前5个顾问
-        })
-    except Exception as e:
-        return templates.TemplateResponse("admin_dashboard.html", {
-            "request": request,
-            "db_info": {},
-            "technicians": [],
-            "error": str(e)
-        })
+@router.get("/admin", summary="系统管理（重定向到评测看板）")
+async def admin_dashboard():
+    """
+    旧的管理仪表板路由。
 
-@router.get("/admin/database", response_class=HTMLResponse, summary="数据库管理页面")
-async def database_admin_page(request: Request):
-    """数据库管理页面"""
-    try:
-        # 通过API层获取数据库统计信息
-        from api.knowledge import get_all_knowledge
-        from api.technician import get_all_technicians
-        
-        # 获取知识库数据
-        knowledge_data = await get_all_knowledge()
-        
-        # 获取顾问数据
-        technicians = await get_all_technicians()
-        
-        stats = {
-            "knowledge_documents": knowledge_data.get("total_count", 0),
-            "categories": len(knowledge_data.get("categories", [])),
-            "technicians": len(technicians),
-            "appointments": 0  # TODO: 通过API获取预约数量
-        }
-        
-        return templates.TemplateResponse("database_admin.html", {
-            "request": request,
-            "stats": stats
-        })
-    except Exception as e:
-        return templates.TemplateResponse("database_admin.html", {
-            "request": request,
-            "stats": {},
-            "error": str(e)
-        })
+    原实现引用不存在的 admin_dashboard.html 模板，访问必 500；
+    现重定向到已实现的评测看板（保留旧链接兼容）。
+    """
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(url="/eval", status_code=307)
+
+@router.get("/admin/database", summary="数据库管理（重定向到记忆管理）")
+async def database_admin_page():
+    """
+    旧的数据库管理路由（模板 database_admin.html 缺失，原实现必 500）。
+
+    现重定向到记忆管理页（含对话账本 / 长期记忆，即数据管理视图）。
+    """
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(url="/memory", status_code=307)

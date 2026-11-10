@@ -15,7 +15,8 @@ from .state_manager import StateManager
 class AgentRouter:
     """智能体路由器 - 根据任务类型路由到对应的处理Agent"""
     
-    def __init__(self, appointment_agent: Any, consultant_agent: Any, state_manager: StateManager):
+    def __init__(self, appointment_agent: Any, consultant_agent: Any, state_manager: StateManager,
+                 composite_orchestrator: Any = None):
         """
         初始化路由器
         
@@ -23,10 +24,12 @@ class AgentRouter:
             appointment_agent: 预约处理Agent
             consultant_agent: 咨询处理Agent
             state_manager: 状态管理器
+            composite_orchestrator: 跨域编排器（只读并行子 Agent）
         """
         self.appointment_agent = appointment_agent
         self.consultant_agent = consultant_agent
         self.state_manager = state_manager
+        self.composite_orchestrator = composite_orchestrator
         
         # 设置Agent的共享状态
         self._setup_agent_states()
@@ -57,7 +60,7 @@ class AgentRouter:
         self.state_manager.transition_to_appointment()
         
         # 生成思考提示
-        yield "[THOUGHT][智能客服] 智能客服：我发现这是一个预约任务，我将转给预约处理。"
+        yield "[THOUGHT][归类机器人] 归类机器人：我发现这是一个预约任务，我将转给预约机器人处理。"
         
         # 调用预约Agent
         try:
@@ -67,6 +70,43 @@ class AgentRouter:
             yield f"[ERROR]预约处理失败: {str(e)}"
             self.state_manager.reset_to_classify()
     
+    async def route_to_composite(self, task: str, session_id: str = "default") -> AsyncGenerator[str, None]:
+        """
+        路由到跨域编排器（只读并行子 Agent）。
+
+        单轮完成，不进状态机：用户确认预约后，下一轮会重新分类进入 appointment。
+        子 Agent 只读，写操作（下单）永远由主链路在用户确认后执行。
+        """
+        if not self.composite_orchestrator:
+            # 无编排器时降级为咨询
+            async for token in self.route_to_consultation(task):
+                yield token
+            return
+
+        try:
+            yield "[THOUGHT][归类机器人] 检测到复合任务（知识问答 + 预约意向），正在并行查询...\n"
+            merged = await self.composite_orchestrator.run(task, session_id)
+
+            # 编排过程透出（前端渲染为淡色思考块）
+            status = merged.get("worker_status", {})
+            ok = [k for k, v in status.items() if v == "ok"]
+            ok_text = "、".join(ok) if ok else "无"
+            elapsed = merged.get("elapsed_ms", 0)
+            yield (f"[THOUGHT][编排机器人] 已并行完成 {len(ok)} 个子任务："
+                   f"{ok_text}（耗时 {elapsed}ms）\n")
+
+            reply = self.composite_orchestrator.build_reply(merged)
+            if reply:
+                yield f"[REPLY][编排机器人]{reply}\n"
+            else:
+                yield "[REPLY][编排机器人]抱歉，暂时没能获取到足够信息，请换个问法或直接告诉我您想咨询什么。\n"
+
+            # 单轮完成：不进状态机，确保回到 CLASSIFY 供下一轮重新分类
+            self.state_manager.reset_to_classify()
+        except Exception as e:
+            yield f"[ERROR]复合任务处理失败: {str(e)}\n"
+            self.state_manager.reset_to_classify()
+
     async def route_to_consultation(self, task: str) -> AsyncGenerator[str, None]:
         """
         路由到咨询Agent处理
@@ -85,7 +125,7 @@ class AgentRouter:
         self.state_manager.transition_to_consultation()
         
         # 生成思考提示
-        yield "[THOUGHT][智能客服] 智能客服：我发现这是一个咨询任务，我将转给咨询处理。"
+        yield "[THOUGHT][归类机器人] 归类机器人：我发现这是一个咨询任务，我将转给咨询机器人处理。"
         
         # 调用咨询Agent
         try:
@@ -107,9 +147,30 @@ class AgentRouter:
             str: 回复内容
         """
         reply = "暂不支持该类型任务。请只询问和保险咨询、预约相关的问题。"
-        yield "[REPLY][智能客服]"
+        yield "[REPLY][归类机器人]"
         for char in reply:
             yield char
+
+    async def handle_statistics_report(self, task: str) -> AsyncGenerator[str, None]:
+        """
+        处理顾问工作上报（statistics）任务
+
+        顾问告知已完成当前任务时，返回确认响应（单轮完成，不落库、不进状态机）
+        
+        Args:
+            task: 顾问上报内容
+            
+        Yields:
+            str: 确认回复内容
+        """
+        reply = "已收到顾问的工作上报，感谢反馈！"
+        yield "[REPLY][归类机器人]"
+        for char in reply:
+            yield char
+    
+    def get_statistics_reply(self) -> str:
+        """获取统计上报的确认回复文案（同步模式用）"""
+        return "已收到顾问的工作上报，感谢反馈！"
     
     async def route_by_state(self, task: str) -> AsyncGenerator[str, None]:
         """

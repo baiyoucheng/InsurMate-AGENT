@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>记忆管理 - 灵犀智能客服</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+            min-height: 100vh; color: #e6edf3; padding: 24px;
+        }
+        .container { max-width: 1280px; margin: 0 auto; }
+        .header {
+            background: linear-gradient(135deg, #161b22 0%, #1f2937 100%);
+            border: 1px solid #30363d; border-radius: 16px; padding: 26px 30px;
+            margin-bottom: 20px; position: relative; overflow: hidden;
+        }
+        .header::before {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(88,166,255,0.05), transparent);
+            animation: shimmer 3s infinite;
+        }
+        @keyframes shimmer {
+            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+        .header h1 { font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+        .header h1 i { color: #58a6ff; }
+        .header p { font-size: 13px; color: #8b949e; margin-top: 8px; }
+
+        .nav-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .nav-btn {
+            background: #21262d; border: 1px solid #30363d; color: #c9d1d9;
+            padding: 9px 18px; border-radius: 20px; cursor: pointer; font-size: 13px;
+            display: inline-flex; align-items: center; gap: 7px; transition: all 0.16s;
+            text-decoration: none; font-family: inherit;
+        }
+        .nav-btn:hover { border-color: #58a6ff; color: #e6edf3; }
+        .nav-btn i { color: #58a6ff; }
+
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+        .stat-card {
+            background: rgba(33,38,45,0.9); border: 1px solid #30363d;
+            border-radius: 12px; padding: 18px;
+        }
+        .stat-name { font-size: 12px; color: #8b949e; margin-bottom: 8px; }
+        .stat-value { font-size: 26px; font-weight: 700; color: #58a6ff; }
+
+        .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+        .tab {
+            padding: 9px 20px; border-radius: 20px; font-size: 13px; cursor: pointer;
+            background: #21262d; border: 1px solid #30363d; color: #8b949e; font-family: inherit;
+            transition: all 0.16s;
+        }
+        .tab:hover { color: #e6edf3; }
+        .tab.active { background: #238636; border-color: #2ea043; color: #fff; }
+
+        .panel {
+            background: rgba(22,27,34,0.95); border: 1px solid #30363d;
+            border-radius: 14px; padding: 22px;
+        }
+        .panel h2 { font-size: 15px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+        .panel h2 i { color: #58a6ff; font-size: 14px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th {
+            text-align: left; padding: 10px 12px; color: #8b949e; font-weight: 600;
+            border-bottom: 1px solid #30363d; background: rgba(33,38,45,0.6); font-size: 12px;
+        }
+        td { padding: 10px 12px; border-bottom: 1px solid rgba(48,54,61,0.5); color: #c9d1d9; }
+        tr:hover td { background: rgba(56,139,253,0.06); }
+        .tag {
+            display: inline-block; padding: 2px 9px; border-radius: 10px;
+            font-size: 11px; font-weight: 500;
+        }
+        .tag.user { background: rgba(88,166,255,0.16); color: #58a6ff; }
+        .tag.feedback { background: rgba(210,153,34,0.16); color: #d29922; }
+        .tag.project { background: rgba(163,113,247,0.16); color: #a371f7; }
+        .tag.reference { background: rgba(63,185,80,0.16); color: #3fb950; }
+        .empty { color: #6e7681; font-size: 13px; padding: 18px 0; text-align: center; }
+        .btn {
+            background: #238636; color: #fff; border: 1px solid #2ea043;
+            padding: 7px 16px; border-radius: 8px; cursor: pointer; font-size: 12.5px;
+            font-family: inherit;
+        }
+        .btn:hover { background: #2ea043; }
+        .btn.ghost { background: transparent; border-color: #30363d; color: #8b949e; }
+        .btn.ghost:hover { color: #e6edf3; border-color: #58a6ff; }
+        .btn.danger { background: transparent; border-color: rgba(218,54,51,0.5); color: #f85149; padding: 4px 10px; font-size: 11.5px; }
+        .btn.danger:hover { background: rgba(218,54,51,0.15); }
+        .toolbar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+        .toolbar select, .toolbar input {
+            background: #0d1117; border: 1px solid #30363d; color: #e6edf3;
+            padding: 7px 11px; border-radius: 8px; font-size: 12.5px; font-family: inherit;
+        }
+        .toolbar input.wide { min-width: 320px; }
+        .preview-box {
+            background: #0d1117; border: 1px solid #30363d; border-radius: 10px;
+            padding: 16px; font-family: 'Consolas', 'Monaco', monospace; font-size: 12.5px;
+            line-height: 1.7; white-space: pre-wrap; word-break: break-word;
+            max-height: 520px; overflow-y: auto; color: #c9d1d9;
+        }
+        .preview-meta { margin-top: 12px; font-size: 12px; color: #8b949e; }
+        .preview-meta .on { color: #3fb950; }
+        .preview-meta .off { color: #6e7681; }
+        .snipped { color: #d29922; font-style: italic; font-size: 11px; margin-left: 6px; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1><i class="fas fa-brain"></i> 记忆管理</h1>
+        <p>对话账本（短期）· 长期记忆（Memdir 四类）· 记忆注入预览</p>
+    </div>
+
+    <div class="nav-bar">
+        <a class="nav-btn" href="/"><i class="fas fa-comments"></i> 聊天</a>
+        <a class="nav-btn" href="/eval"><i class="fas fa-chart-bar"></i> 评测看板</a>
+        <a class="nav-btn" href="/knowledge"><i class="fas fa-database"></i> 知识库</a>
+        <button class="nav-btn" id="refresh-btn"><i class="fas fa-sync"></i> 刷新</button>
+    </div>
+
+    <div class="stats" id="stat-cards"></div>
+
+    <div class="tabs">
+        <button class="tab active" data-tab="entries"><i class="fas fa-layer-group"></i> 长期记忆</button>
+        <button class="tab" data-tab="ledger"><i class="fas fa-book"></i> 对话账本</button>
+        <button class="tab" data-tab="preview"><i class="fas fa-eye"></i> 注入预览</button>
+    </div>
+
+    <!-- 长期记忆 -->
+    <div class="panel" id="panel-entries">
+        <h2><i class="fas fa-layer-group"></i> 长期记忆（MemoryEntry）</h2>
+        <div class="toolbar">
+            <select id="type-filter">
+                <option value="">全部类型</option>
+                <option value="user">user（画像/偏好）</option>
+                <option value="feedback">feedback（反馈）</option>
+                <option value="project">project（进行中事项）</option>
+                <option value="reference">reference（外部指针）</option>
+            </select>
+            <button class="btn ghost" id="filter-btn">筛选</button>
+        </div>
+        <table>
+            <thead><tr><th>类型</th><th>名称</th><th>描述</th><th>重要度</th><th>注入次数</th><th>操作</th></tr></thead>
+            <tbody id="entries-body"><tr><td colspan="6" class="empty">加载中…</td></tr></tbody>
+        </table>
+    </div>
+
+    <!-- 对话账本 -->
+    <div class="panel hidden" id="panel-ledger">
+        <h2><i class="fas fa-book"></i> 对话账本（Transcript）</h2>
+        <div class="toolbar">
+            <input id="session-input" placeholder="session_id（留空=当前会话）" style="min-width:300px">
+            <input id="ledger-limit" type="number" value="100" style="width:100px">
+            <button class="btn ghost" id="ledger-btn">查询</button>
+        </div>
+        <table>
+            <thead><tr><th>角色</th><th>机器人</th><th>内容</th><th>Token</th><th>时间</th></tr></thead>
+            <tbody id="ledger-body"><tr><td colspan="5" class="empty">点击查询</td></tr></tbody>
+        </table>
+    </div>
+
+    <!-- 注入预览 -->
+    <div class="panel hidden" id="panel-preview">
+        <h2><i class="fas fa-eye"></i> 记忆注入预览（面试演示）</h2>
+        <p style="font-size:12.5px;color:#8b949e;margin-bottom:14px">
+            这是当前会真正拼进 LLM prompt 的上下文。任何回答都基于它——所以记忆不是摆设。
+        </p>
+        <div class="toolbar">
+            <input id="preview-query" class="wide" placeholder="输入一个问题（如：给孩子推荐保险）">
+            <button class="btn" id="preview-btn">生成预览</button>
+        </div>
+        <div class="preview-box" id="preview-box">输入问题后点击「生成预览」</div>
+        <div class="preview-meta" id="preview-meta"></div>
+    </div>
+</div>
+
+<script>
+const TYPE_LABELS = { user: 'user', feedback: 'feedback', project: 'project', reference: 'reference' };
+
+async function loadStats() {
+    const resp = await fetch('/api/memory/stats');
+    const data = await resp.json();
+    const s = data.stats || {};
+    const cards = [
+        ['账本总条数', s.conversation_total || 0],
+        ['当前会话', s.conversation_current_session || 0],
+        ['长期记忆', s.memory_entries || 0],
+        ['压缩摘要', s.compact_summaries || 0],
+        ['已 Snip', s.snipped_messages || 0],
+    ];
+    document.getElementById('stat-cards').innerHTML = cards.map(([name, val]) =>
+        `<div class="stat-card"><div class="stat-name">${name}</div><div class="stat-value">${val}</div></div>`
+    ).join('');
+}
+
+async function loadEntries() {
+    const type = document.getElementById('type-filter').value;
+    const url = '/api/memory/entries' + (type ? '?memory_type=' + encodeURIComponent(type) : '');
+    const resp = await fetch(url);
+    const data = await resp.json();
+    const body = document.getElementById('entries-body');
+    if (!data.entries || !data.entries.length) {
+        body.innerHTML = '<tr><td colspan="6" class="empty">暂无记忆（对话中说出画像/偏好后自动提取）</td></tr>';
+        return;
+    }
+    body.innerHTML = data.entries.map(e => `<tr>
+        <td><span class="tag ${e.memory_type}">${TYPE_LABELS[e.memory_type] || e.memory_type}</span></td>
+        <td>${e.name || '-'}</td>
+        <td>${e.description || '-'}</td>
+        <td>${e.importance || 1}</td>
+        <td>${e.access_count || 0}</td>
+        <td><button class="btn danger" onclick="deleteEntry(${e.id})">删除</button></td>
+    </tr>`).join('');
+}
+
+async function deleteEntry(id) {
+    if (!confirm('确定删除该记忆？')) return;
+    await fetch('/api/memory/entries/' + id, { method: 'DELETE' });
+    loadEntries();
+    loadStats();
+}
+
+async function loadLedger() {
+    const sid = document.getElementById('session-input').value.trim();
+    const limit = document.getElementById('ledger-limit').value || 100;
+    const url = '/api/memory/conversation?limit=' + limit + (sid ? '&session_id=' + encodeURIComponent(sid) : '');
+    const resp = await fetch(url);
+    const data = await resp.json();
+    const body = document.getElementById('ledger-body');
+    if (!data.messages || !data.messages.length) {
+        body.innerHTML = '<tr><td colspan="5" class="empty">该会话无记录</td></tr>';
+        return;
+    }
+    body.innerHTML = data.messages.slice().reverse().map(m => `<tr>
+        <td>${m.role}</td>
+        <td>${m.agent || '-'}</td>
+        <td class="detail-cell" onclick="this.classList.toggle('expanded')">
+            ${(m.content || '').slice(0, 200)}${m.is_compact_summary ? ' <span class="tag project">摘要</span>' : ''}${m.is_snipped ? '<span class="snipped">[已 Snip，原文保留]</span>' : ''}
+        </td>
+        <td>${m.token_estimate || 0}</td>
+        <td>${(m.created_at || '').replace('T', ' ').slice(0, 19)}</td>
+    </tr>`).join('');
+}
+
+async function loadPreview() {
+    const q = document.getElementById('preview-query').value.trim();
+    const resp = await fetch('/api/memory/context-preview?query=' + encodeURIComponent(q));
+    const data = await resp.json();
+    document.getElementById('preview-box').textContent = data.context || '（当前无任何上下文——账本为空或记忆为空）';
+    document.getElementById('preview-meta').innerHTML =
+        `<span class="${data.has_summary ? 'on' : 'off'}">摘要 ${data.has_summary ? '✓' : '✗'}</span>　` +
+        `<span class="${data.has_recent ? 'on' : 'off'}">最近对话 ${data.has_recent ? '✓' : '✗'}</span>　` +
+        `<span class="${data.has_memory ? 'on' : 'off'}">长期记忆 ${data.has_memory ? '✓' : '✗'}</span>　` +
+        `共 ${data.char_count || 0} 字`;
+}
+
+// Tab 切换
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.onclick = () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        ['entries', 'ledger', 'preview'].forEach(name => {
+            document.getElementById('panel-' + name).classList.toggle('hidden', name !== tab.dataset.tab);
+        });
+        if (tab.dataset.tab === 'ledger') loadLedger();
+    };
+});
+
+document.getElementById('filter-btn').onclick = loadEntries;
+document.getElementById('ledger-btn').onclick = loadLedger;
+document.getElementById('preview-btn').onclick = loadPreview;
+document.getElementById('refresh-btn').onclick = () => { loadStats(); loadEntries(); };
+
+loadStats();
+loadEntries();
+</script>
+</body>
+</html>

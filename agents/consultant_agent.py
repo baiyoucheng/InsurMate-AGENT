@@ -34,7 +34,8 @@ class ConsultantAgent:
         self.consultation_processor = ConsultationProcessor(
             self.knowledge_retriever,
             self.consultation_classifier,
-            self.response_generator
+            self.response_generator,
+            llm=self.llm,
         )
 
     def _initialize_llm(self):

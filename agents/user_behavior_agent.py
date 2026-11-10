@@ -153,7 +153,7 @@ class UserBehaviorAgent:
             self.logger.info(f"格式化后的时间: {times_text}")
             
             # 构建LLM提示
-            prompt = f"""请为海保人寿生成一条温暖的回访消息。
+            prompt = f"""请为灵犀智能客服生成一条温暖的回访消息。
 
 客户信息：
 - 称呼：尊敬的客户

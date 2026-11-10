@@ -36,6 +36,52 @@ class PreferenceManager:
             # 如果没有service，返回None（应该在组件初始化时提供适当的处理）
             return None
     
+    # ---------------- 偏好存储（统一走 MemoryEntry）----------------
+
+    # 偏好类型 → 中文描述模板
+    _PREF_DESC = {
+        "technician": "偏好顾问",
+        "time_period": "偏好时段",
+        "duration": "偏好时长",
+        "service": "偏好服务",
+        "technician_type": "偏好顾问类型",
+    }
+
+    def _remember_pref(self, pref_type: str, value: str, user_id: str = "default_user") -> None:
+        """
+        写入一条偏好记忆（MemoryEntry type=user，name=pref-<type>）。
+
+        统一偏好体系：不再使用已废弃的 user_preferences 表，
+        避免两套记忆空转（旧链路因签名 bug 从未成功写入）。
+        """
+        try:
+            from services.memory_service import MemoryService
+            desc = self._PREF_DESC.get(pref_type, pref_type)
+            MemoryService().remember(
+                user_id=user_id,
+                memory_type="user",
+                name=f"pref-{pref_type}",
+                description=f"{desc}：{value}",
+                content=value,
+                importance=2,
+            )
+        except Exception as e:
+            self.logger.warning(f"偏好写入失败 {pref_type}={value}: {e}")
+
+    def _read_prefs(self, user_id: str = "default_user") -> Dict[str, Any]:
+        """读取全部偏好（从 MemoryEntry 的 pref-* 记录）"""
+        result: Dict[str, Any] = {}
+        try:
+            from services.memory_service import MemoryService
+            rows = MemoryService().memory.search_by_type(user_id, "user", limit=50)
+            for r in rows or []:
+                name = r.get("name", "")
+                if name.startswith("pref-"):
+                    result[name[5:]] = r.get("content")
+        except Exception as e:
+            self.logger.warning(f"偏好读取失败: {e}")
+        return result
+
     def update_preferences_from_appointment(self, action_data: Dict[str, Any], technician_id: int = None):
         """
         从预约数据中更新用户偏好
@@ -76,7 +122,7 @@ class PreferenceManager:
             technician_id: 顾问ID
         """
         try:
-            self.behavior_db.update_user_preference('technician', str(technician_id))
+            self._remember_pref("technician", str(technician_id))
             self.logger.info(f"更新顾问偏好: {technician_id}")
         except Exception as e:
             self.logger.error(f"更新顾问偏好失败: {str(e)}")
@@ -99,7 +145,7 @@ class PreferenceManager:
             else:
                 time_period = '晚上'
             
-            self.behavior_db.update_user_preference('time_period', time_period)
+            self._remember_pref("time_period", time_period)
             self.logger.info(f"更新时间偏好: {time_period}")
         except Exception as e:
             self.logger.error(f"更新时间偏好失败: {str(e)}")
@@ -113,7 +159,7 @@ class PreferenceManager:
         """
         try:
             duration_str = str(duration)
-            self.behavior_db.update_user_preference('duration', duration_str)
+            self._remember_pref("duration", duration_str)
             self.logger.info(f"更新时长偏好: {duration_str}")
         except Exception as e:
             self.logger.error(f"更新时长偏好失败: {str(e)}")
@@ -126,7 +172,7 @@ class PreferenceManager:
             service: 服务项目
         """
         try:
-            self.behavior_db.update_user_preference('service', service)
+            self._remember_pref("service", service)
             self.logger.info(f"更新服务偏好: {service}")
         except Exception as e:
             self.logger.error(f"更新服务偏好失败: {str(e)}")
@@ -139,7 +185,7 @@ class PreferenceManager:
             technician_type: 顾问类型偏好（如：重疾险、医疗险等）
         """
         try:
-            self.behavior_db.update_user_preference('technician_type', technician_type)
+            self._remember_pref("technician_type", technician_type)
             self.logger.info(f"更新顾问类型偏好: {technician_type}")
         except Exception as e:
             self.logger.error(f"更新顾问类型偏好失败: {str(e)}")
@@ -152,7 +198,7 @@ class PreferenceManager:
             Dict: 用户偏好数据
         """
         try:
-            return self.behavior_db.get_user_preferences()
+            return self._read_prefs()
         except Exception as e:
             self.logger.error(f"获取用户偏好失败: {str(e)}")
             return {}

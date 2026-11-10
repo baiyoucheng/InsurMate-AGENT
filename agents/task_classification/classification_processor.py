@@ -15,6 +15,15 @@ from .agent_router import AgentRouter
 from .unrelated_handler import UnrelatedHandler
 
 
+def _composite_enabled() -> bool:
+    """跨域编排总开关（关闭时 composite 降级为咨询）"""
+    try:
+        from config.runtime_config import runtime_config
+        return runtime_config.is_composite_enabled()
+    except Exception:
+        return True
+
+
 class ClassificationProcessor:
     """分类流程处理器 - 协调完整的任务分类和处理流程"""
     
@@ -37,12 +46,14 @@ class ClassificationProcessor:
         self.agent_router = agent_router
         self.unrelated_handler = unrelated_handler
     
-    async def process_task_stream(self, task: str) -> AsyncGenerator[str, None]:
+    async def process_task_stream(self, task: str,
+                                  session_id: str = "default") -> AsyncGenerator[str, None]:
         """
         流式处理任务分类和路由
         
         Args:
             task: 用户输入的任务内容
+            session_id: 会话 id（透传给跨域编排器，HistoryWorker 依赖它读账本）
             
         Yields:
             str: 流式响应内容
@@ -60,6 +71,19 @@ class ClassificationProcessor:
                 elif category == "query" and self.agent_router.consultant_agent:
                     async for token in self.agent_router.route_to_consultation(task):
                         yield token
+                elif category == "composite":
+                    # 复合任务：跨域只读并行编排（单轮完成，不进状态机）
+                    # 总开关关闭时降级为咨询（支持真消融实验）
+                    if _composite_enabled():
+                        async for token in self.agent_router.route_to_composite(task, session_id):
+                            yield token
+                    else:
+                        async for token in self.agent_router.route_to_consultation(task):
+                            yield token
+                elif category == "statistics":
+                    # 顾问工作上报：返回确认响应（单轮完成）
+                    async for token in self.agent_router.handle_statistics_report(task):
+                        yield token
                 else:
                     # 不支持的任务类型
                     async for token in self.agent_router.handle_unsupported_task(category):
@@ -74,12 +98,13 @@ class ClassificationProcessor:
             yield f"[ERROR]处理任务时发生错误: {str(e)}"
             self.state_manager.force_reset()
     
-    async def process_task_sync(self, task: str) -> str:
+    async def process_task_sync(self, task: str, session_id: str = "default") -> str:
         """
         同步处理任务分类和路由（非流式）
         
         Args:
             task: 用户输入的任务内容
+            session_id: 会话 id（透传给跨域编排器）
             
         Returns:
             str: 处理结果
@@ -96,6 +121,15 @@ class ClassificationProcessor:
                     self.state_manager.transition_to_consultation()
                     async with self.agent_router.consultant_agent as agent:
                         return await agent.consult(task)
+                elif category == "composite":
+                    # 复合任务：同步路径收集流式输出
+                    parts = []
+                    async for token in self.agent_router.route_to_composite(task, session_id):
+                        parts.append(token)
+                    return "".join(parts)
+                elif category == "statistics":
+                    # 顾问工作上报：返回确认响应（单轮完成）
+                    return self.agent_router.get_statistics_reply()
                 else:
                     return "暂不支持该类型任务。请只询问和保险咨询、预约相关的问题。"
             else:

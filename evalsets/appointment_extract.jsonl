@@ -1,0 +1,4 @@
+{"id": "extract-001", "input": "我想预约明天下午3点的重疾险咨询，大概1小时，面谈", "expected": {"start_time": "明天15:00", "project": "重疾险", "duration": "60", "gender": "面谈", "technician_name": "未知"}}
+{"id": "extract-002", "input": "帮我约张伟顾问后天上午10点，聊医疗险，30分钟", "expected": {"start_time": "后天10:00", "project": "医疗险", "duration": "30", "technician_name": "张伟"}}
+{"id": "extract-003", "input": "周五下午两点想找李顾问咨询年金险，一小时，电话沟通", "expected": {"start_time": "周五14:00", "project": "年金险", "duration": "60", "gender": "电话", "technician_name": "李"}}
+{"id": "extract-004", "input": "我想预约咨询", "expected": {"start_time": "未知", "project": "未知", "duration": "未知", "technician_name": "未知"}, "note": "信息不全，应触发追问"}

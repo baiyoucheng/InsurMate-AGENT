@@ -1,0 +1,10 @@
+{"id": "comp-001", "input": "重疾险保什么？顺便帮我约个懂重疾的顾问", "expected_workers": ["knowledge", "technician"], "rubric": ["必须回答重疾险保障内容", "必须给出顾问建议或询问是否预约"]}
+{"id": "comp-002", "input": "年金险有哪些？相关顾问有谁", "expected_workers": ["knowledge", "technician"], "rubric": ["必须说明年金险的产品特点", "必须给出相关顾问（姓名或专长）"]}
+{"id": "comp-003", "input": "帮我约个懂理赔的顾问，顺便告诉我要带什么材料", "expected_workers": ["knowledge", "technician"], "rubric": ["必须回答理赔材料", "必须推荐懂理赔的顾问"]}
+{"id": "comp-004", "input": "医疗险的免赔额是多少？明天下午能约面谈吗", "expected_workers": ["knowledge", "technician"], "rubric": ["必须回答免赔额", "必须回应预约意向"]}
+{"id": "comp-005", "input": "我是给孩子买保险，只考虑保障型，推荐个顾问约上", "expected_workers": ["knowledge", "technician", "memory"], "rubric": ["必须推荐顾问", "必须体现对孩子/保障型的理解"]}
+{"id": "comp-006", "input": "年金险有什么特点？对比一下再约张伟顾问聊聊", "expected_workers": ["knowledge", "technician"], "rubric": ["必须说明年金险特点", "必须回应约张伟顾问"]}
+{"id": "comp-007", "input": "你们网点在哪里？我想约个面谈", "expected_workers": ["knowledge", "technician"], "rubric": ["必须回答网点信息", "必须引导预约"]}
+{"id": "comp-008", "input": "重疾险和医疗险有什么区别？哪个顾问都懂？帮我约上", "expected_workers": ["knowledge", "technician"], "rubric": ["必须说明两者区别", "必须推荐顾问"]}
+{"id": "comp-009", "input": "医疗险的免赔额是多少？有谁擅长这个险种", "expected_workers": ["knowledge", "technician"], "rubric": ["必须回答免赔额相关事实", "必须给出擅长医疗险的顾问"]}
+{"id": "comp-010", "input": "重疾险和医疗险有什么区别？哪个顾问懂这两个", "expected_workers": ["knowledge", "technician"], "rubric": ["必须说明两者区别", "必须推荐懂这两个险种的顾问"]}
