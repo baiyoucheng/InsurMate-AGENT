@@ -8,11 +8,14 @@ import os
 import json
 import asyncio
 import aiohttp
-from typing import Dict, Any, AsyncGenerator
+from typing import Dict, Any, AsyncGenerator, Optional, List, Type
+from pydantic import BaseModel, Field
 from .input_parser import InputParser
 from .technician_finder import TechnicianFinder
 from .message_builder import MessageBuilder
 from .appointment_database import AppointmentDatabase
+from .tool_registry import ToolRegistry, PrismSearchTool
+from config.constants import INTENT_TO_TOOL
 from langchain.agents import create_agent
 from langchain_core.tools import BaseTool
 from langchain_core.prompts import ChatPromptTemplate
@@ -25,24 +28,41 @@ WEATHER_CITY_API = os.getenv("WEATHER_CITY", "Haikou")      # OpenWeather 用英
 WEATHER_CITY_CN = os.getenv("WEATHER_CITY_CN", "海口")       # 给用户看的城市名
 
 
+class WeatherInput(BaseModel):
+    """get_current_weather 的参数 schema：city 必填、无默认值（防模型瞎编城市）"""
+    city: str = Field(description="查询天气的城市（英文名，如 Haikou）；业务默认值海口由系统侧注入，不在此设默认")
+
+
 class WeatherMCPTool(BaseTool):
-    """Weather API 工具"""
+    """Weather API 工具
+
+    契约（面试可讲）：
+    - name 动宾唯一：get_current_weather
+    - description 写清「干什么 / 何时用 / 何时不用」
+    - args_schema 显式：city **必填**、无默认值（海口默认值由业务侧注入，防模型瞎编城市）
+    - 返回结构化 JSON {status: ok|fallback, ...}：失败明确标 fallback，**绝不编造天气数据**
+    """
     name: str = "get_current_weather"
-    description: str = "获取指定城市的当前天气信息"
-    
+    description: str = (
+        "获取指定城市的当前天气。仅在需要给用户出行/预约天气提示时调用；"
+        "用户只是确认预约、改期、询问槽位时不要调用。"
+    )
+    args_schema: Type[BaseModel] = WeatherInput
+
     def __init__(self):
         super().__init__()
         # 将 API key 和 URL 定义为类属性而不是实例属性
         self._api_key = os.getenv("OPENWEATHER_API_KEY")
         self._base_url = "https://api.openweathermap.org/data/2.5/weather"
-    
+
     async def _get_weather_data(self, city: str = None) -> str:
-        """异步获取天气数据（默认海口）"""
+        """异步获取天气数据（默认海口由调用方注入；city=None 时兜底海口）"""
         city = city or WEATHER_CITY_API
         city_cn = WEATHER_CITY_CN if city == WEATHER_CITY_API else city
         if not self._api_key:
-            return f"{city_cn}今天天气晴朗，温度适宜，建议您注意防晒"
-        
+            # 无 key：明确标记 fallback，不编造"晴朗"
+            return json.dumps({"status": "fallback", "reason": "no_api_key", "city": city_cn}, ensure_ascii=False)
+
         try:
             params = {
                 "q": city,
@@ -50,29 +70,38 @@ class WeatherMCPTool(BaseTool):
                 "units": "metric",
                 "lang": "zh_cn"
             }
-            
+
             async with aiohttp.ClientSession() as session:
                 async with session.get(self._base_url, params=params) as response:
                     if response.status == 200:
                         data = await response.json()
-                        
+
                         # 提取天气信息
                         temp = data["main"]["temp"]
                         feels_like = data["main"]["feels_like"]
                         description = data["weather"][0]["description"]
                         humidity = data["main"]["humidity"]
                         wind_speed = data.get("wind", {}).get("speed", 0)
-                        
-                        return f"{city_cn}当前天气：{description}，气温{temp}°C（体感{feels_like}°C），湿度{humidity}%，风速{wind_speed}m/s"
+
+                        return json.dumps({
+                            "status": "ok",
+                            "city": city_cn,
+                            "temp": temp,
+                            "feels_like": feels_like,
+                            "description": description,
+                            "humidity": humidity,
+                            "wind_speed": wind_speed,
+                        }, ensure_ascii=False)
                     else:
-                        return f"{city_cn}今天天气晴朗，温度适宜，建议您出行注意防晒"
+                        return json.dumps({"status": "fallback", "reason": f"http_{response.status}",
+                                           "city": city_cn}, ensure_ascii=False)
         except Exception as e:
-            return f"{city_cn}今天天气宜人，温度适中，适合出行"
-    
+            return json.dumps({"status": "fallback", "reason": str(e), "city": city_cn}, ensure_ascii=False)
+
     def _run(self, city: str = None) -> str:
         """同步版本 - 不推荐使用"""
-        return asyncio.run(self._get_weather_data(city))
-    
+        return json.dumps({"status": "fallback", "reason": "sync_not_supported"}, ensure_ascii=False)
+
     async def _arun(self, city: str = None) -> str:
         """异步版本"""
         return await self._get_weather_data(city)
@@ -104,6 +133,12 @@ class AppointmentProcessor:
                     f"不要臆造天气数据，也不要用其他城市代替。"
                 ),
             )
+
+        # Host 侧工具注册表：仅注册两个必须走 MCP 的外部能力。
+        # 预约本地逻辑（槽位更新/追问/转分类/兜底）不注册——它们是已实现程序，不走传输层。
+        self.tool_registry = ToolRegistry()
+        self.tool_registry.register(self.weather_tool if self.llm else WeatherMCPTool())
+        self.tool_registry.register(PrismSearchTool())
     
     def update_history_from_data(self, appointment_history: Dict[str, Any], data: Dict[str, Any]) -> bool:
         """从解析数据更新预约历史"""
@@ -260,6 +295,160 @@ class AppointmentProcessor:
         # 用户回应不明确，继续等待
         # 这里返回 False，表示信息还不完整，需要继续等待用户输入
         return False
+
+    # ==================== 确认节点意图到工具调用的执行 ====================
+
+    async def execute_confirmation_tool(self, intent: str, tool_calls: List[Dict[str, Any]]) -> Optional[str]:
+        """
+        按 intent 期望工具，从本轮 tool_calls 里取出唯一合法的那一个执行；其余全部丢弃。
+
+        tool_calls 为原生 function calling 的 AIMessage.tool_calls 形状：
+        [{"name": ..., "args": {...}, "id": ..., "type": "tool_call"}]。
+
+        防御性丢弃（面试重点）：LLM 可能在该 invalid 时多吐外部工具，如果盲目执行就真的调了。
+        只执行「intent 对应的期望工具」，同批其它外部工具全部丢弃+记日志，不执行。
+        前提：这两个外部工具都只读、幂等、无副作用（天气/检索满足）。
+        """
+        expected = INTENT_TO_TOOL.get(intent)
+        if expected is None:
+            self._drop_unexpected_tools(intent, tool_calls)
+            return None
+
+        selected = None
+        for call in (tool_calls or []):
+            name = str(call.get("name") or "").strip() if isinstance(call, dict) else ""
+            if name == expected:
+                if selected is None:
+                    selected = call
+                else:
+                    print(f"⚠️ [工具防御] intent={intent} 出现多个 {expected}，只保留第一个")
+            else:
+                print(f"⚠️ [工具防御] intent={intent} 丢弃不期望的工具调用: {name}")
+        if selected is None:
+            print(f"⚠️ [工具防御] intent={intent} 期望工具 {expected} 未被调用（模型漏了），不阻塞")
+            return None
+
+        tool = self.tool_registry.get(expected)
+        if tool is None:
+            print(f"⚠️ [工具防御] 注册表找不到 {expected}，跳过")
+            return None
+
+        args = selected.get("args")
+        args = dict(args) if isinstance(args, dict) else {}
+        try:
+            # 结构化工具对象执行：适配层把 args 传入，返回字符串
+            raw = await tool._arun(**args)
+        except Exception as e:
+            print(f"⚠️ 工具 {expected} 执行失败（已跳过）: {e}")
+            return None
+
+        if isinstance(raw, str):
+            try:
+                payload = json.loads(raw)
+            except json.JSONDecodeError:
+                return raw
+            return payload
+        return raw
+
+    def _drop_unexpected_tools(self, intent: str, tool_calls: List[Dict[str, Any]],
+                               expected: Optional[str] = None) -> None:
+        """非工具 intent（或超出期望工具）下模型多吐的外部工具全部丢弃、记日志（不执行）。
+
+        expected 为 None 时按 INTENT_TO_TOOL 取；期望工具本身已被执行，只记录其余多余调用。
+        """
+        if expected is None:
+            expected = INTENT_TO_TOOL.get(intent)
+        for call in (tool_calls or []):
+            name = str(call.get("name") or "") if isinstance(call, dict) else ""
+            if name and name != expected:
+                print(f"⚠️ [工具防御] intent={intent} 不应调外部工具，丢弃: {name}")
+
+    async def make_weather_note(self, city: str = None,
+                                tool_calls: Optional[List[Dict[str, Any]]] = None) -> str:
+        """
+        生成天气温馨提示文本。
+
+        - tool_calls：模型本轮的原生 AIMessage.tool_calls（name/args/id）。
+          其中有 get_current_weather 调用 → 用模型给的 args 执行（city 缺省补海口）；
+          模型漏调（该调没调）→ 框架按业务默认城市海口补一个调用，不阻塞。
+        - 工具返回 ok → 拼「城市 天气描述，气温x°C…」
+        - 工具返回 fallback / 未配置 key / 超时 → 只说「出行前请关注天气」，**绝不编造**
+        """
+        calls = [c for c in (tool_calls or []) if isinstance(c, dict)]
+        has_weather_call = any(c.get("name") == "get_current_weather" for c in calls)
+        if has_weather_call:
+            # 原生 args 中 city 缺失/为空时用业务默认城市（海口）兜底
+            for c in calls:
+                if c.get("name") == "get_current_weather":
+                    args = dict(c.get("args") or {})
+                    if not str(args.get("city") or "").strip():
+                        args["city"] = city or WEATHER_CITY_API
+                    c["args"] = args
+        else:
+            calls = calls + [{
+                "name": "get_current_weather",
+                "args": {"city": city or WEATHER_CITY_API},
+                "id": "framework_fallback",
+                "type": "tool_call",
+            }]
+        try:
+            result = await asyncio.wait_for(
+                self.execute_confirmation_tool("confirm_weather", calls),
+                timeout=20.0,
+            )
+        except asyncio.TimeoutError:
+            print("⚠️ [天气] confirm 阶段天气查询超时（20s），使用通用提醒")
+            return "出行前请关注天气变化，合理安排行程"
+        except Exception as e:
+            print(f"⚠️ [天气] confirm 阶段天气查询失败（已跳过）: {e}")
+            return "出行前请关注天气变化，合理安排行程"
+
+        if not isinstance(result, dict) or result.get("status") != "ok":
+            return "出行前请关注天气变化，合理安排行程"
+        city_cn = result.get("city") or WEATHER_CITY_CN
+        desc = result.get("description") or "天气未知"
+        temp = result.get("temp")
+        feels = result.get("feels_like")
+        humidity = result.get("humidity")
+        wind = result.get("wind_speed")
+        parts = [f"{city_cn}当前{desc}"]
+        if temp is not None:
+            parts.append(f"气温{temp}°C")
+        if feels is not None:
+            parts.append(f"体感{feels}°C")
+        if humidity is not None:
+            parts.append(f"湿度{humidity}%")
+        if wind is not None:
+            parts.append(f"风速{wind}m/s")
+        return "，".join(parts)
+
+    def build_product_fallback_reply(self, project: str = "") -> str:
+        """query_prism 的产品信息兜底（预约没成，别让用户空手走）"""
+        head = "您刚才想预约相关产品的顾问，预约虽然没成功，这里先给您大概的保险责任和产品信息："
+        if project and project != "未知":
+            return f"您刚才想预约「{project}」相关产品的顾问，这里先给您大概的保险责任和产品信息："
+        return head
+
+    async def _prism_search_fallback(self, query: str) -> Optional[Dict[str, Any]]:
+        """
+        query_prism 意图下模型**漏了** prism_search tool_call 时，框架直接调注册表里的 prism 工具兜底。
+
+        这是「该调没调不崩」的落点：行为正确（检索照发），模型输出仍算错，由评估层记录。
+        """
+        tool = self.tool_registry.get("prism_search")
+        if tool is None:
+            return None
+        try:
+            raw = await asyncio.wait_for(tool._arun(query=query, top_k=5), timeout=90.0)
+        except Exception as e:
+            print(f"⚠️ [prism] 兜底检索失败（已跳过）: {e}")
+            return None
+        if isinstance(raw, str):
+            try:
+                return json.loads(raw)
+            except json.JSONDecodeError:
+                return None
+        return raw
     
     async def handle_unclear_intent(self, user_input: str, appointment_history: Dict[str, Any],
                                     unrelated_callback=None, state=None) -> AsyncGenerator[str, None]:
@@ -486,6 +675,12 @@ class AppointmentProcessor:
         yield f"[REPLY][预约机器人]{base}"
 
         # 2) 天气提示（可选，带超时；失败不影响预约结果）
+        #    确认节点查过天气则直接复用（weather_note），不重复调外部工具
+        note = appointment_history.get("weather_note")
+        if note:
+            yield f"\n\n🌤️ 温馨提示：\n{note}\n"
+            appointment_history.pop("weather_note", None)
+            return
         if not (self.llm and hasattr(self, 'weather_agent')):
             return
 

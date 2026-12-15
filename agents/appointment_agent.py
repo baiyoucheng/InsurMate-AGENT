@@ -1,7 +1,10 @@
 from dotenv import load_dotenv
+import asyncio
+import json
 import uuid
 from langchain_core.chat_history import InMemoryChatMessageHistory
 from config.model_provider import create_chat_model
+from config.constants import INTENT_VALUES
 from .appointment import (
     InputParser, 
     TechnicianFinder, 
@@ -125,13 +128,32 @@ class AppointmentAgent:
         except Exception as _e:
             print(f"⚠️ 预约侧记忆上下文构造失败: {_e}")
 
-        ai_content = ""
-        for token in self.input_parser.parse_stream(user_input, self.chat_history, memory_context=memory_ctx):
-            ai_content += token
+        # 触发写死：是否处于确认等待节点（决定本轮是否给 LLM 绑定工具）
+        waiting_confirm = (
+            self.appointment_history.get('awaiting_confirm')
+            or self.appointment_history.get('awaiting_confirmation')
+        )
+        # 原生 function calling（方案 A）：只有确认等待节点才把注册表两个工具
+        # 经 bind_tools 放进 API 的 tools 字段；普通轮不传 tools，模型不会产出 tool_calls。
+        tools = self.appointment_processor.tool_registry.all_tools() if waiting_confirm else None
+        ai_content, native_tool_calls = self.input_parser.parse_turn(
+            user_input, self.chat_history, memory_context=memory_ctx, tools=tools
+        )
 
         try:
             # 2. 解析AI返回的数据
             data = self.input_parser.parse_data(ai_content)
+            # 2.0 原生工具调用（AIMessage.tool_calls 形状：name/args/id）——不是自研 JSON 字段
+            data["tool_calls"] = native_tool_calls
+            # 兜底：模型只回了原生 tool_calls、content 为空/无法解析成 JSON（tool-only 响应）时，
+            # 从工具名反推意图（工具与 intent 一一对应）。
+            # 注意区分：JSON 合法但 intent 是非法枚举值 → 不反推，走 invalid 兜底（防御性丢弃）。
+            if data.get("intent") not in INTENT_VALUES and native_tool_calls \
+                    and not data.get("_parse_ok"):
+                inferred = self._intent_from_tool_calls(native_tool_calls)
+                if inferred:
+                    print(f"[DEBUG] intent 缺失（无有效 JSON），从原生 tool_calls 反推为 {inferred}")
+                    data["intent"] = inferred
             # 2.1 跨轮槽位补全：当前轮没提到的槽位，从最近对话账本里回填
             #     （典型场景：上一轮问"重疾险保障什么"，本轮说"帮我约一下"，险种应继承）
             self._backfill_slots_from_history(data)
@@ -143,10 +165,6 @@ class AppointmentAgent:
             #   awaiting_confirmation  —— 等用户确认"推荐的替代顾问"
             # 旧实现只覆盖前者，导致「张伟没空→推荐孙丽→用户说是」时，
             # 解析器返回 "未知" 走不到正向匹配，于是**又把同一条推荐重发一遍**，永远约不上。
-            waiting_confirm = (
-                self.appointment_history.get('awaiting_confirm')
-                or self.appointment_history.get('awaiting_confirmation')
-            )
             if waiting_confirm:
                 raw = (user_input or '').strip().lower()
                 positive = ('是', '好', '可以', '对', '行', 'ok', 'yes', '确认')
@@ -156,6 +174,16 @@ class AppointmentAgent:
                     # 于是正向匹配失败、确认块无限重发（用户截图里的真实故障）。
                     data['confirmation'] = '是'
                     data['unrelated'] = False
+
+            # 确认等待节点：五意图分发（intent 优先于后面的文本兜底）
+            # query_prism / update_slots / continue_ask / task_classification 消费本轮并在此 return；
+            # confirm_weather 只备好天气提示继续走落库；invalid 不产出任何输出，落回原确认兜底。
+            if waiting_confirm:
+                consumes = self._confirmation_intent_consumes_round(data)
+                async for token in self._dispatch_confirmation_intent(user_input, data):
+                    yield token
+                if consumes:
+                    return
 
             self.finished = self.appointment_processor.update_history_from_data(self.appointment_history, data)
 
@@ -232,6 +260,174 @@ class AppointmentAgent:
         if self.state:
             from config.constants import StateEnum
             self.state.value = StateEnum.CLASSIFY
+
+    async def _dispatch_confirmation_intent(self, user_input: str, data: dict):
+        """
+        确认等待节点下的五意图分发（纯 generator，只 yield 输出，不返回信号）。
+
+        只在 waiting_confirm（awaiting_confirm / awaiting_confirmation）为真时被调用，
+        且调用方已通过 _confirmation_intent_consumes_round 判定本轮被消费。
+
+        机制（面试稿）：intent 精确枚举匹配 → 前两种接外部工具（防御性丢弃），
+        后三种接已实现本地逻辑；invalid（非枚举值）不在此处理，落回已实现兜底回答。
+        """
+        intent = (data.get("intent") or "").strip().lower()
+
+        if intent == "confirm_weather":
+            # confirm_weather 不消费本轮：weather_note 已备好，继续走原流程落库
+            async for token in self._handle_confirm_weather(data):
+                yield token
+            return
+
+        if intent == "query_prism":
+            async for token in self._handle_query_prism(data, user_input):
+                yield token
+            return
+
+        if intent == "update_slots":
+            async for token in self._handle_update_slots(data):
+                yield token
+            return
+
+        if intent == "continue_ask":
+            async for token in self._handle_continue_ask(data):
+                yield token
+            return
+
+        if intent == "task_classification":
+            async for token in self._handle_task_classification(user_input, data):
+                yield token
+            return
+
+    @staticmethod
+    def _intent_from_tool_calls(tool_calls) -> str:
+        """工具名 → 意图反查（工具与 intent 一一对应；仅用于 intent 缺失/非法时的兜底）。"""
+        from config.constants import INTENT_TO_TOOL
+        name_to_intent = {tool: intent for intent, tool in INTENT_TO_TOOL.items() if tool}
+        for call in tool_calls or []:
+            name = call.get("name") if isinstance(call, dict) else None
+            if name in name_to_intent:
+                return name_to_intent[name]
+        return ""
+
+    def _confirmation_intent_consumes_round(self, data: dict) -> bool:
+        """
+        五意图里哪些会"消费"本轮（返回 True 时主流程 yield 后 return）：
+        query_prism / update_slots / continue_ask / task_classification。
+        confirm_weather 与 invalid 返回 False —— 前者继续主流程落库，后者落回兜底。
+        """
+        intent = (data.get("intent") or "").strip().lower()
+        if intent not in INTENT_VALUES:
+            # invalid：不执行任何外部工具，交回原有确认处理
+            tool_calls = data.get("tool_calls") or []
+            if tool_calls:
+                print(f"⚠️ [intent] 非法意图 {intent!r} 下的 tool_calls 已丢弃: "
+                      f"{[c.get('name') for c in tool_calls if isinstance(c, dict)]}")
+            return False
+        return intent in ("query_prism", "update_slots", "continue_ask", "task_classification")
+
+    async def _handle_confirm_weather(self, data: dict):
+        """confirm_weather：纯确认（可夹带咨询）→ 查天气备好 → 放行落库"""
+        # 天气优先：只调 get_current_weather（夹带咨询不叠加条款，一次只调一个外部工具）
+        # 原生 tool_calls 传进去：模型给了 get_current_weather 就用模型 args；
+        # 模型漏调则由 make_weather_note 按默认海口补调（该调没调不崩）。
+        tool_calls = data.get("tool_calls") or []
+        note = await self.appointment_processor.make_weather_note(tool_calls=tool_calls)
+        self.appointment_history["weather_note"] = note
+
+        # 防御性丢弃：期望工具之外的其它 tool_calls 记日志（不执行）
+        self.appointment_processor._drop_unexpected_tools("confirm_weather", tool_calls)
+
+        yield f"[THOUGHT][预约机器人]用户确认预约，天气提示已备好：{note}"
+
+    async def _handle_query_prism(self, data: dict, user_input: str):
+        """query_prism：取消/不约了 → prism 检索产品信息兜底 → 不落库、重置状态"""
+        # 构造检索 query：从槽位取 project，否则用通用话术
+        project = self.appointment_history.get("project") or data.get("project") or ""
+        if project and project != "未知":
+            query = f"{project} 保险责任 产品信息"
+        else:
+            query = "保险责任 产品信息"
+
+        # 只保留 prism_search 这一支；LLM 给的 query 不可信，用槽位推导覆盖
+        # （原生 AIMessage.tool_calls 形状：name/args/id）
+        tool_calls = [c for c in (data.get("tool_calls") or []) if isinstance(c, dict)]
+        for c in tool_calls:
+            if c.get("name") == "prism_search":
+                args = dict(c.get("args") or {})
+                args["query"] = query
+                args.pop("knowledge_base_ids", None)  # kb 由工具配置注入
+                c["args"] = args
+
+        payload = await self.appointment_processor.execute_confirmation_tool("query_prism", tool_calls)
+        if payload is None:
+            payload = await self.appointment_processor._prism_search_fallback(query)
+
+        # 组装回复
+        head = self.appointment_processor.build_product_fallback_reply(project)
+        lines = [head]
+        if isinstance(payload, dict) and payload.get("status") == "ok":
+            for item in (payload.get("results") or [])[:3]:
+                title = item.get("title") or ""
+                content = item.get("content") or ""
+                lines.append(f"- {title}：{content}")
+        elif isinstance(payload, str):
+            lines.append(payload)
+        else:
+            lines.append("（暂时无法获取产品信息，您可以稍后再咨询，或直接问顾问。）")
+        reply = "\n".join(lines)
+
+        # 取消预约：清掉进行中的预约状态，不落库
+        self.appointment_history.clear()
+        yield f"[THOUGHT][预约机器人]用户取消预约，已提供产品信息兜底"
+        yield f"[REPLY][预约机器人]{reply}\n"
+        if self.state:
+            from config.constants import StateEnum
+            self.state.value = StateEnum.CLASSIFY
+
+    async def _handle_update_slots(self, data: dict):
+        """update_slots：用户直接给新槽位 → 不调外部工具 → 写回槽位 → 重新确认"""
+        # 防御性丢弃审计：本 intent 不该调外部工具，模型多吐的原生 tool_calls 只记日志不执行
+        self.appointment_processor._drop_unexpected_tools("update_slots", data.get("tool_calls") or [])
+        # 清推荐 / 确认状态，走通用槽位更新路径
+        for k in ("recommended_technician", "original_technician", "confirmed_technician"):
+            self.appointment_history.pop(k, None)
+        self.appointment_history["awaiting_confirmation"] = False
+        self.finished = self.appointment_processor.update_history_from_data(self.appointment_history, data)
+        yield f"[THOUGHT][预约机器人]用户直接给了新槽位，预约信息已更新，重新进入确认"
+        # 追问缺失项或请用户确认（复用已实现逻辑）
+        async for token in self.appointment_processor.handle_incomplete_info(data, self.appointment_history):
+            yield token
+
+    async def _handle_continue_ask(self, data: dict):
+        """continue_ask：预约相关但槽位未齐 → 不调工具 → 走已实现追问逻辑"""
+        # 防御性丢弃审计：本 intent 不该调外部工具，模型多吐的原生 tool_calls 只记日志不执行
+        self.appointment_processor._drop_unexpected_tools("continue_ask", data.get("tool_calls") or [])
+        # 仍在等推荐确认时不强改；否则写回槽位
+        if not self.appointment_history.get("awaiting_confirmation"):
+            self.finished = self.appointment_processor.update_history_from_data(self.appointment_history, data)
+        yield f"[THOUGHT][预约机器人]用户继续询问，按预约流程补齐信息"
+        async for token in self.appointment_processor.handle_incomplete_info(data, self.appointment_history):
+            yield token
+
+    async def _handle_task_classification(self, user_input: str, data: dict = None):
+        """task_classification：预约无关 → 不调工具 → 状态改 CLASSIFY 转回任务分类"""
+        # 防御性丢弃审计：本 intent 不该调外部工具，模型多吐的原生 tool_calls 只记日志不执行
+        self.appointment_processor._drop_unexpected_tools(
+            "task_classification", (data or {}).get("tool_calls") or []
+        )
+        if self.state:
+            from config.constants import StateEnum
+            self.state.value = StateEnum.CLASSIFY
+        if self.unrelated_callback:
+            result = await self.unrelated_callback(user_input)
+            if hasattr(result, "__aiter__"):
+                async for token in result:
+                    yield token
+            elif result:
+                yield result
+        else:
+            yield self.message_builder.create_unrelated_message()
 
     async def _continue_in_domain(self, user_input: str):
         """
