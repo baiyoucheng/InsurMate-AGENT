@@ -125,15 +125,20 @@ def _parse_workers(resp: str) -> list:
     return [w.strip() for w in m.group(2).split("、")] if m else []
 
 
-def evaluate_composite_case(case: dict, resp: str) -> dict:
+def evaluate_composite_case(case: dict, resp: str, excluded_workers=None) -> dict:
     """
     按 composite.jsonl 里一直被忽略的 `expected_workers` + `rubric` 判定。
 
     旧实现只判 `len(resp) > 200`，所以"暂无该问题的知识"（很短的道歉）也过，
     而恰恰是答非所问——这正是用户指出"100% 不可能"的一处。
+
+    excluded_workers：消融 OFF 组中被故意关闭的 worker 名。
+    它们本来就不会出现在 workers_run 里，不能再要求"必须运行"
+    （否则消融组必然误判失败——comp-005-off 在 2026-11-10 就有此失败）。
     """
     workers_run = _parse_workers(resp)
-    expected_workers = case.get("expected_workers") or []
+    excluded = set(excluded_workers or ())
+    expected_workers = [w for w in (case.get("expected_workers") or []) if w not in excluded]
     missing_workers = [w for w in expected_workers if w not in workers_run]
 
     # rubric：每条必须能在回复里找到支撑
@@ -249,7 +254,10 @@ def _run_ablation(base_url: str, ablate: str, report: EvalReport) -> EvalReport:
                 continue
             elapsed = time.time() - started
             # 按 composite.jsonl 里的 expected_workers + rubric 判定（旧实现只判 len>200）
-            verdict = evaluate_composite_case(case, resp)
+            # OFF 组：被消融的 worker 从 expected_workers 中排除（它们被故意关闭）
+            verdict = evaluate_composite_case(
+                case, resp, excluded_workers=None if enabled else targets
+            )
             workers_run = verdict["workers_run"]
             # 开关一致性：OFF 组不得出现被消融项，ON 组必须出现
             names_ok = all((t in workers_run) == enabled for t in targets)

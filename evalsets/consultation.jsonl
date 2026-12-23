@@ -1,0 +1,12 @@
+{"id": "consult-001", "category": "knowledge", "input": "重疾险保什么？", "expected_tools": ["knowledge_search"], "rubric": [{"type": "any_of", "values": ["28种", "法定重疾", "重大疾病"]}, {"type": "any_of", "values": ["保障", "赔付", "保险责任"]}]}
+{"id": "consult-002", "category": "knowledge", "input": "百万医疗险的免赔额是多少", "expected_tools": ["knowledge_search"], "rubric": [{"type": "any_of", "values": ["1万", "一万", "10000"]}]}
+{"id": "consult-003", "category": "knowledge", "input": "理赔时效是多久？", "expected_tools": ["knowledge_search"], "rubric": [{"type": "any_of", "values": ["5日", "30日", "五日", "三十日", "5天内", "30天内"]}]}
+{"id": "consult-004", "category": "knowledge", "input": "你们网点在哪里", "expected_tools": ["knowledge_search"], "rubric": [{"type": "any_of", "values": ["海口", "滨海大道", "400-898"]}]}
+{"id": "consult-005", "category": "knowledge", "input": "年金险有什么特点", "expected_tools": ["knowledge_search"], "rubric": [{"type": "any_of", "values": ["养老", "教育金", "储蓄", "理财"]}]}
+{"id": "consult-006", "category": "knowledge", "input": "重疾险和医疗险有什么区别", "expected_tools": ["knowledge_search"], "rubric": [{"type": "contains_all", "values": ["重疾", "医疗"]}, {"type": "any_of", "values": ["免赔额", "报销", "给付", "赔付"]}]}
+{"id": "consult-007", "category": "advisor_profile", "input": "张伟擅长什么", "expected_tools": ["advisor_profile"], "rubric": [{"type": "any_of", "values": ["重疾", "寿险"]}]}
+{"id": "consult-008", "category": "advisor_profile", "input": "有哪些顾问", "expected_tools": ["advisor_profile"], "rubric": [{"type": "any_of", "values": ["张伟", "王强", "李娜", "孙丽"]}]}
+{"id": "consult-009", "category": "advisor_schedule", "input": "张伟顾问这周什么时候有空", "expected_tools": ["advisor_schedule"], "rubric": [{"type": "contains_all", "values": ["张伟"]}, {"type": "any_of", "values": ["暂无已排", "暂无排班", "没有已排", "没有排班", "无已排", "暂无安排", "可预约", "没有安排", "未排"]}]}
+{"id": "consult-010", "category": "advisor_schedule", "input": "张伟顾问这周有已排的档期吗", "expected_tools": ["advisor_schedule"], "setup_busy": {"technician": "张伟", "offset_days": 1, "start": "15:00", "duration_minutes": 60}, "rubric": [{"type": "any_of", "values": ["15:00", "15点", "下午3点"]}]}
+{"id": "consult-011", "category": "knowledge", "input": "客服电话是多少", "expected_tools": ["knowledge_search"], "rubric": [{"type": "any_of", "values": ["400-898-0899", "400-898"]}]}
+{"id": "consult-012", "category": "knowledge", "input": "退保犹豫期退多少", "expected_tools": ["knowledge_search"], "rubric": [{"type": "any_of", "values": ["全额", "全部", "已交保费"]}]}

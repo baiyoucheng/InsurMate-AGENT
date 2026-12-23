@@ -21,13 +21,26 @@ class ConsultationProcessor:
     def __init__(self, knowledge_retriever: KnowledgeRetriever, 
                  consultation_classifier: ConsultationClassifier,
                  response_generator: ResponseGenerator,
-                 llm=None, skill_manager=None, memory_service=None):
+                 llm=None, skill_manager=None, memory_service=None,
+                 react_tools=None, react_max_steps=None):
         self.knowledge_retriever = knowledge_retriever
         self.consultation_classifier = consultation_classifier
         self.response_generator = response_generator
         self.llm = llm
         self._skill_manager = skill_manager
         self._memory_service = memory_service
+        # 有界 ReAct（开关见 runtime_config.consultation_react_enabled）；测试可注入假工具
+        self._react_tools = react_tools
+        self._react_max_steps = react_max_steps
+
+    @staticmethod
+    def _react_enabled() -> bool:
+        """咨询域有界 ReAct 开关（默认开；关闭时行为与基线完全一致）"""
+        try:
+            from config.runtime_config import runtime_config
+            return runtime_config.is_consultation_react_enabled()
+        except Exception:
+            return False
     
     @property
     def skill_manager(self):
@@ -66,29 +79,88 @@ class ConsultationProcessor:
         return response
     
     async def process_consultation_stream(self, user_input: str, session_id: str) -> AsyncGenerator[str, None]:
-        """处理流式咨询"""
+        """处理流式咨询：开关关闭走基线 workflow，开启走有界 ReAct 工具循环"""
         try:
-            # 1. 检索知识
-            knowledge_docs = await self._retrieve(user_input)
-            
-            # 1.5 透出检索来源（前端渲染为淡色思考块）
-            source_note = self._source_note(knowledge_docs)
-            if source_note:
-                yield source_note
-            
-            # 2. 生成响应（注入 skill 指引 + 记忆上下文）
-            async for token in self.response_generator.generate_response_stream(
-                user_input, knowledge_docs,
-                skill_fragment=self._skill_fragment(user_input),
-                memory_context=self._memory_context(user_input, session_id),
-            ):
-                yield token
-            
-            # 3. 记录用户行为
-            await self._record_consultation_behavior(user_input, knowledge_docs, session_id)
-            
+            if self._react_enabled() and self.llm is not None:
+                async for token in self._process_react_stream(user_input, session_id):
+                    yield token
+            else:
+                async for token in self._process_baseline_stream(user_input, session_id):
+                    yield token
         except Exception as e:
             yield f"[REPLY][咨询机器人]抱歉，处理您的问题时出现了错误：{str(e)}"
+
+    async def _process_baseline_stream(self, user_input: str, session_id: str) -> AsyncGenerator[str, None]:
+        """基线 workflow：一次性检索（顾问资料 + 知识库）→ 生成回答"""
+        # 1. 检索知识
+        knowledge_docs = await self._retrieve(user_input)
+
+        # 1.5 透出检索来源（前端渲染为淡色思考块）
+        source_note = self._source_note(knowledge_docs)
+        if source_note:
+            yield source_note
+
+        # 2. 生成响应（注入 skill 指引 + 记忆上下文）
+        async for token in self.response_generator.generate_response_stream(
+            user_input, knowledge_docs,
+            skill_fragment=self._skill_fragment(user_input),
+            memory_context=self._memory_context(user_input, session_id),
+        ):
+            yield token
+
+        # 3. 记录用户行为
+        await self._record_consultation_behavior(user_input, knowledge_docs, session_id)
+
+    async def _process_react_stream(self, user_input: str, session_id: str) -> AsyncGenerator[str, None]:
+        """
+        有界 ReAct 工具循环（只读取证）：
+        规划器用原生 function calling 选工具 → ToolMessage 回灌 → 循环 ≤ max_steps；
+        证据交回现有 ResponseGenerator（prompt/skill/记忆格式与基线一致，保证可比）。
+        """
+        from .consultation_react import ConsultationReAct
+
+        memory_context = self._memory_context(user_input, session_id)
+        react = ConsultationReAct(
+            llm=self.llm,
+            knowledge_retriever=self.knowledge_retriever,
+            tools=self._react_tools,
+            max_steps=self._react_max_steps,
+        )
+        async for token in react.plan_stream(user_input, memory_context=memory_context):
+            yield token
+
+        plan = react.last_plan or {}
+        docs = list(plan.get("docs") or [])
+        called_tools = plan.get("called_tools") or []
+        used_knowledge_retrieval = False
+
+        if plan.get("failed") or not docs:
+            # 规划失败或没有任何工具证据 → 回退基线检索（保证不比基线差）
+            docs = await self._retrieve(user_input)
+            used_knowledge_retrieval = True
+        else:
+            # 合并廉价的本地顾问资料兜底（technicians 表，零外部成本）
+            advisor_doc = self._advisor_fact_doc(user_input)
+            if advisor_doc:
+                existing = {(d.get("content") or "") for d in docs}
+                if advisor_doc.get("content") not in existing:
+                    docs.append(advisor_doc)
+
+        if "knowledge_search" in called_tools:
+            used_knowledge_retrieval = True
+        if used_knowledge_retrieval:
+            source_note = self._source_note(docs)
+            if source_note:
+                yield source_note
+
+        async for token in self.response_generator.generate_response_stream(
+            user_input, docs,
+            skill_fragment=self._skill_fragment(user_input),
+            memory_context=memory_context,
+        ):
+            yield token
+
+        await self._record_consultation_behavior(user_input, docs, session_id)
     
     # ---------------- 检索来源透出 ----------------
     

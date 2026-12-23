@@ -328,10 +328,14 @@ def main():
 
         passed = rubric_result["passed"] and handoff_ok
         score = sum(1 for r in rubric_result["items"] if r["passed"]) / max(1, len(rubric_result["items"]))
+        actual = {"rubric": rubric_result["items"], "observed_agents": observed,
+                  "elapsed_s": round(elapsed, 1)}
+        if not passed:
+            # 失败时留存原始响应（仅诊断用，不影响判定）：否则失败用例无从复盘
+            actual["responses"] = [r[:1500] for r in result.get("responses", [])]
         report.add(
             case["id"], passed, score=score,
-            actual={"rubric": rubric_result["items"], "observed_agents": observed,
-                    "elapsed_s": round(elapsed, 1)},
+            actual=actual,
             expected={"rubric": case.get("rubric"), "handoffs": case.get("expected_handoffs")},
             detail=f"rubric {sum(1 for r in rubric_result['items'] if r['passed'])}/{len(rubric_result['items'])}"
                    f" handoff={'✓' if handoff_ok else '✗'} {elapsed:.0f}s",

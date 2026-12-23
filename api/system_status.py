@@ -31,6 +31,8 @@ class RagConfigUpdate(BaseModel):
     # 跨域编排（复合任务并行 fork 4 个只读子 Agent）
     composite_enabled: bool | None = None
     composite_workers: dict | None = None
+    # 咨询域 有界 ReAct 工具循环（与 workflow 基线做 A/B 对比）
+    consultation_react_enabled: bool | None = None
 
 
 @router.get("/rag-config", summary="读取当前检索策略")
@@ -62,6 +64,7 @@ async def update_rag_config(cfg: RagConfigUpdate) -> Dict[str, Any]:
         kb_ids=cfg.kb_ids,
         composite_enabled=cfg.composite_enabled,
         composite_workers=cfg.composite_workers,
+        consultation_react_enabled=cfg.consultation_react_enabled,
     )
     return {"status": "success", "config": updated}
 

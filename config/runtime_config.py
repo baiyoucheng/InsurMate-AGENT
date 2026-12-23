@@ -34,6 +34,8 @@ class RuntimeConfig:
                 "memory": _env_bool("COMPOSITE_WORKER_MEMORY", True),
                 "history": _env_bool("COMPOSITE_WORKER_HISTORY", True),
             },
+            # 咨询域 有界 ReAct 工具循环（默认开：A/B 对比 12/12 vs 基线 10/12；可用 env/前端关闭）
+            "consultation_react_enabled": _env_bool("CONSULTATION_REACT_ENABLED", True),
         }
 
     def get_rag(self) -> Dict[str, Any]:
@@ -52,11 +54,16 @@ class RuntimeConfig:
         with self._lock:
             return bool(self._rag.get("composite_enabled", True))
 
+    def is_consultation_react_enabled(self) -> bool:
+        """咨询域有界 ReAct 开关（默认开）"""
+        with self._lock:
+            return bool(self._rag.get("consultation_react_enabled", True))
+
     def update_rag(self, **kwargs) -> Dict[str, Any]:
         """更新检索配置（只接受已知字段，忽略 None）"""
         allowed = {"mode", "rewrite_query", "use_raptor", "use_reasoning",
                    "agentic_on_complex", "kb_ids", "composite_enabled",
-                   "composite_workers"}
+                   "composite_workers", "consultation_react_enabled"}
         with self._lock:
             for k, v in kwargs.items():
                 if k not in allowed or v is None:
@@ -68,7 +75,8 @@ class RuntimeConfig:
                         merged[wk] = bool(wv)
                     self._rag["composite_workers"] = merged
                 elif k in ("rewrite_query", "use_raptor", "use_reasoning",
-                           "agentic_on_complex", "composite_enabled"):
+                           "agentic_on_complex", "composite_enabled",
+                           "consultation_react_enabled"):
                     self._rag[k] = bool(v)
                 elif k == "mode":
                     self._rag[k] = "agent" if str(v).lower() == "agent" else "normal"
@@ -95,6 +103,7 @@ class RuntimeConfig:
                     "memory": _env_bool("COMPOSITE_WORKER_MEMORY", True),
                     "history": _env_bool("COMPOSITE_WORKER_HISTORY", True),
                 },
+                "consultation_react_enabled": _env_bool("CONSULTATION_REACT_ENABLED", True),
             }
             cfg = dict(self._rag)
             cfg["composite_workers"] = dict(self._rag["composite_workers"])
