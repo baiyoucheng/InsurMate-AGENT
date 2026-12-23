@@ -9,7 +9,7 @@ import json
 import asyncio
 import aiohttp
 from typing import Dict, Any, AsyncGenerator, Optional, List, Type
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from .input_parser import InputParser
 from .technician_finder import TechnicianFinder
 from .message_builder import MessageBuilder
@@ -30,6 +30,8 @@ WEATHER_CITY_CN = os.getenv("WEATHER_CITY_CN", "海口")       # 给用户看的
 
 class WeatherInput(BaseModel):
     """get_current_weather 的参数 schema：city 必填、无默认值（防模型瞎编城市）"""
+    model_config = ConfigDict(extra="forbid")
+
     city: str = Field(description="查询天气的城市（英文名，如 Haikou）；业务默认值海口由系统侧注入，不在此设默认")
 
 
@@ -335,8 +337,21 @@ class AppointmentProcessor:
 
         args = selected.get("args")
         args = dict(args) if isinstance(args, dict) else {}
+
+        # Pydantic 参数校验（各工具自己的 args_schema）：
+        # 必填/类型/范围（如 top_k 1-20、mode 枚举）与多余参数（extra="forbid"）都在这层拦住。
+        # 校验失败 → 丢弃该调用、返回 None → 上层 fallback 接住（天气通用提醒 / prism 兜底检索）。
+        schema = getattr(tool, "args_schema", None)
+        if schema is not None:
+            try:
+                validated = schema.model_validate(args)
+            except Exception as e:
+                print(f"⚠️ [参数校验] intent={intent} 期望工具 {expected} 的参数不合法，已丢弃该调用: {e}")
+                return None
+            args = validated.model_dump()
+
         try:
-            # 结构化工具对象执行：适配层把 args 传入，返回字符串
+            # 结构化工具对象执行：适配层把校验后的 args 传入，返回字符串
             raw = await tool._arun(**args)
         except Exception as e:
             print(f"⚠️ 工具 {expected} 执行失败（已跳过）: {e}")
@@ -439,7 +454,9 @@ class AppointmentProcessor:
         if tool is None:
             return None
         try:
-            raw = await asyncio.wait_for(tool._arun(query=query, top_k=5), timeout=90.0)
+            raw = await asyncio.wait_for(
+                tool._arun(query=query, top_k=5, mode="normal"), timeout=90.0
+            )
         except Exception as e:
             print(f"⚠️ [prism] 兜底检索失败（已跳过）: {e}")
             return None

@@ -12,21 +12,27 @@
   查不到的 name 返回 None（防御性丢弃的依据）。
 """
 
-from typing import Dict, Optional, Type
-from pydantic import BaseModel, Field
+from typing import Dict, Optional, Type, Literal
+from pydantic import BaseModel, ConfigDict, Field
 from langchain_core.tools import BaseTool
 from config.runtime_config import runtime_config
 
 
 class PrismSearchInput(BaseModel):
-    """prism_search 的参数 schema（显式声明，供模型与框架双重校验）"""
-    query: str = Field(description="检索 query，例如「重疾险 保险责任 产品信息」")
-    top_k: int = Field(default=5, ge=1, le=20, description="最终返回给 Agent 的结果条数上限（出口数量，不是知识库只取前 K 个）")
-    mode: str = Field(default="normal", description="normal=普通 RAG，agent=Agentic RAG（更慢更准）")
-    rewrite_query: bool = Field(default=False, description="是否用大模型改写查询")
+    """prism_search 的参数 schema（显式声明，供模型与框架双重校验）
+
+    - query / top_k / mode 三项必填、无默认值（模型自己决定，框架做 Pydantic 校验）
+    - use_raptor / use_reasoning 选填，默认 false
+    - rewrite_query / knowledge_base_ids 不在 schema 内：由框架从运行时配置注入，不让模型控制
+    - extra="forbid"：模型瞎编 schema 之外的参数 → 校验失败 → 走 fallback
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(description="检索 query，例如「重疾险 保险责任 产品信息」（框架会用槽位 project 覆盖）")
+    top_k: int = Field(ge=1, le=20, description="最终返回给 Agent 的结果条数上限（必填，1~20；出口数量，不是知识库只取前 K 个）")
+    mode: Literal["normal", "agent"] = Field(description="normal=常见保险责任/产品信息；agent=复杂/细节问题，开启 Agentic RAG（更慢更准）")
     use_raptor: bool = Field(default=False, description="是否启用 RAPTOR 分层检索")
     use_reasoning: bool = Field(default=False, description="是否启用深度思考")
-    knowledge_base_ids: Optional[str] = Field(default=None, description="知识库 id 过滤（逗号分隔）")
 
 
 class PrismSearchTool(BaseTool):
@@ -56,22 +62,23 @@ class PrismSearchTool(BaseTool):
             self._config = runtime_config.get_rag()
         return self._config
 
-    async def _arun(self, query: str, top_k: int = 5, mode: str = "normal",
-                    rewrite_query: bool = False, use_raptor: bool = False,
-                    use_reasoning: bool = False,
-                    knowledge_base_ids: Optional[str] = None) -> str:
-        """调用 Prism 检索，返回精简 JSON 字符串（结构化、可判成败）"""
+    async def _arun(self, query: str, top_k: int, mode: str,
+                    use_raptor: bool = False, use_reasoning: bool = False) -> str:
+        """调用 Prism 检索，返回精简 JSON 字符串（结构化、可判成败）
+
+        rewrite_query / knowledge_base_ids 由运行时配置注入，模型不控制。
+        """
         cfg = self._ensure_config()
-        kb_ids = knowledge_base_ids or cfg.get("kb_ids")
+        kb_ids = cfg.get("kb_ids")
         try:
             result = await self._ensure_client().search(
                 query=query,
                 knowledge_base_ids=kb_ids,
                 top_k=top_k,
-                mode=mode or cfg.get("mode", "normal"),
-                rewrite_query=rewrite_query or bool(cfg.get("rewrite_query", False)),
-                use_raptor=use_raptor or bool(cfg.get("use_raptor", False)),
-                use_reasoning=use_reasoning or bool(cfg.get("use_reasoning", False)),
+                mode=mode,
+                rewrite_query=bool(cfg.get("rewrite_query", False)),
+                use_raptor=bool(use_raptor or cfg.get("use_raptor", False)),
+                use_reasoning=bool(use_reasoning or cfg.get("use_reasoning", False)),
             )
         except Exception as e:
             return _result_payload({"status": "fallback", "reason": str(e)})

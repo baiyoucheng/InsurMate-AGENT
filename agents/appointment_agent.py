@@ -145,14 +145,14 @@ class AppointmentAgent:
             data = self.input_parser.parse_data(ai_content)
             # 2.0 原生工具调用（AIMessage.tool_calls 形状：name/args/id）——不是自研 JSON 字段
             data["tool_calls"] = native_tool_calls
-            # 兜底：模型只回了原生 tool_calls、content 为空/无法解析成 JSON（tool-only 响应）时，
+            # 兜底：模型只回了原生 tool_calls、content 为空（tool-only 响应）时，
             # 从工具名反推意图（工具与 intent 一一对应）。
-            # 注意区分：JSON 合法但 intent 是非法枚举值 → 不反推，走 invalid 兜底（防御性丢弃）。
+            # 注意区分：JSON 合法但 intent 非法 / 非空非法 JSON → 不反推，走 invalid 兜底（防御性丢弃）。
             if data.get("intent") not in INTENT_VALUES and native_tool_calls \
-                    and not data.get("_parse_ok"):
+                    and not data.get("_parse_ok") and not (ai_content or "").strip():
                 inferred = self._intent_from_tool_calls(native_tool_calls)
                 if inferred:
-                    print(f"[DEBUG] intent 缺失（无有效 JSON），从原生 tool_calls 反推为 {inferred}")
+                    print(f"[DEBUG] intent 缺失（tool-only 响应），从原生 tool_calls 反推为 {inferred}")
                     data["intent"] = inferred
             # 2.1 跨轮槽位补全：当前轮没提到的槽位，从最近对话账本里回填
             #     （典型场景：上一轮问"重疾险保障什么"，本轮说"帮我约一下"，险种应继承）
@@ -356,7 +356,9 @@ class AppointmentAgent:
             if c.get("name") == "prism_search":
                 args = dict(c.get("args") or {})
                 args["query"] = query
-                args.pop("knowledge_base_ids", None)  # kb 由工具配置注入
+                # kb 与 rewrite_query 由工具配置注入，删掉模型给的值（schema 里也没有，避免 forbid 校验失败）
+                args.pop("knowledge_base_ids", None)
+                args.pop("rewrite_query", None)
                 c["args"] = args
 
         payload = await self.appointment_processor.execute_confirmation_tool("query_prism", tool_calls)
