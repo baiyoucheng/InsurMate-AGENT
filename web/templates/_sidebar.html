@@ -1,0 +1,65 @@
+{# 共享左侧边栏。各页面在 include 前 {% set active_page = '...' %} #}
+{% set active_page = active_page|default('chat') %}
+<aside class="sidebar">
+    <div class="brand">
+        <div class="brand-mark"><i class="fas fa-shield-heart"></i></div>
+        <div class="brand-text">
+            <div class="brand-name">灵犀智能客服</div>
+            <div class="brand-sub">InsurMate · 保险智能服务</div>
+        </div>
+    </div>
+
+    <div class="side-section-title">工作台</div>
+    <nav class="side-nav">
+        <a class="side-link {% if active_page == 'chat' %}active{% endif %}" href="/">
+            <i class="fas fa-comment-dots"></i> 对话
+        </a>
+        <a class="side-link {% if active_page == 'user_behavior' %}active{% endif %}" href="/user_behavior">
+            <i class="fas fa-chart-line"></i> 客户行为分析
+        </a>
+        <a class="side-link {% if active_page == 'knowledge' %}active{% endif %}" href="/knowledge">
+            <i class="fas fa-database"></i> 知识库管理
+        </a>
+        <a class="side-link {% if active_page == 'technician' %}active{% endif %}" href="/technician">
+            <i class="fas fa-users"></i> 顾问状态
+        </a>
+        <a class="side-link {% if active_page == 'schedule' %}active{% endif %}" href="/technician_schedule">
+            <i class="fas fa-calendar-day"></i> 顾问排班
+        </a>
+        <a class="side-link {% if active_page == 'memory' %}active{% endif %}" href="/memory">
+            <i class="fas fa-brain"></i> 记忆管理
+        </a>
+        <a class="side-link {% if active_page == 'eval' %}active{% endif %}" href="/eval">
+            <i class="fas fa-chart-column"></i> 评测看板
+        </a>
+    </nav>
+
+    <div class="sidebar-spacer"></div>
+
+    {% if active_page == 'chat' %}
+    <div class="sidebar-status">
+        <div class="sidebar-status-title">系统状态</div>
+        <!-- 系统状态徽章（fetch 填充；加载失败优雅隐藏） -->
+        <div class="sys-badges" id="sys-badges" style="display:none;">
+            <span class="sys-badge" id="badge-chat"><span class="dot"></span>模型 --</span>
+            <span class="sys-badge" id="badge-embed"><span class="dot"></span>向量 --</span>
+            <span class="sys-badge" id="badge-retriever"><span class="dot"></span>检索 --</span>
+            <span class="sys-badge" id="badge-kb"><span class="dot"></span>知识库 --</span>
+        </div>
+    </div>
+    <div class="side-nav">
+        <button class="side-link subtle" id="rag-settings-btn">
+            <i class="fas fa-sliders"></i> 检索设置
+        </button>
+        <button class="side-link danger" id="clear-btn">
+            <i class="fas fa-rotate-left"></i> 清空对话
+        </button>
+    </div>
+    {% else %}
+    <div class="side-nav">
+        <a class="side-link subtle" href="/">
+            <i class="fas fa-arrow-left"></i> 回到对话
+        </a>
+    </div>
+    {% endif %}
+</aside>

@@ -4,167 +4,137 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>评测看板 - 灵犀智能客服</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css?v=3">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
-            min-height: 100vh; color: #e6edf3; padding: 24px;
-        }
-        .container { max-width: 1280px; margin: 0 auto; }
-        .header {
-            background: linear-gradient(135deg, #161b22 0%, #1f2937 100%);
-            border: 1px solid #30363d; border-radius: 16px; padding: 26px 30px;
-            margin-bottom: 20px; position: relative; overflow: hidden;
-        }
-        .header::before {
-            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
-            background: linear-gradient(45deg, transparent, rgba(88,166,255,0.05), transparent);
-            animation: shimmer 3s infinite;
-        }
-        @keyframes shimmer {
-            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
-            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
-        }
-        .header h1 { font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
-        .header h1 i { color: #58a6ff; }
-        .header p { font-size: 13px; color: #8b949e; margin-top: 8px; }
-        .nav-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
-        .nav-btn {
-            background: #21262d; border: 1px solid #30363d; color: #c9d1d9;
-            padding: 9px 18px; border-radius: 20px; cursor: pointer; font-size: 13px;
-            display: inline-flex; align-items: center; gap: 7px; transition: all 0.16s;
-            text-decoration: none; font-family: inherit;
-        }
-        .nav-btn:hover { border-color: #58a6ff; color: #e6edf3; }
-        .nav-btn i { color: #58a6ff; }
-
-        /* 闸门横幅 */
+        /* 发布闸门横幅 */
         .gate-banner {
-            border-radius: 14px; padding: 18px 24px; margin-bottom: 20px;
-            display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-            border: 1px solid #30363d; background: rgba(33,38,45,0.6);
+            display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+            padding: 16px 20px; margin-bottom: 16px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            background: var(--panel);
         }
-        .gate-banner.ok { border-color: rgba(46,160,67,0.5); background: rgba(35,134,54,0.12); }
-        .gate-banner.fail { border-color: rgba(248,81,73,0.5); background: rgba(218,54,51,0.12); }
-        .gate-title { font-size: 15px; font-weight: 600; }
-        .gate-list { display: flex; gap: 10px; flex-wrap: wrap; }
+        .gate-banner.ok { border-color: rgba(52, 211, 153, 0.4); background: var(--green-soft); }
+        .gate-banner.fail { border-color: rgba(248, 113, 113, 0.4); background: var(--red-soft); }
+        .gate-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+        .gate-list { display: flex; gap: 8px; flex-wrap: wrap; }
         .gate-chip {
-            font-size: 12px; padding: 5px 12px; border-radius: 14px;
-            background: #21262d; border: 1px solid #30363d; color: #8b949e;
+            font-size: 12px; padding: 4px 11px; border-radius: 999px;
+            background: var(--panel-raised); border: 1px solid var(--border);
+            color: var(--text-2);
         }
-        .gate-chip.pass { border-color: #2ea043; color: #3fb950; background: rgba(35,134,54,0.15); }
-        .gate-chip.fail { border-color: #da3633; color: #f85149; background: rgba(218,54,51,0.15); }
+        .gate-chip.pass { border-color: rgba(52, 211, 153, 0.4); color: var(--green); background: var(--green-soft); }
+        .gate-chip.fail { border-color: rgba(248, 113, 113, 0.4); color: var(--red); background: var(--red-soft); }
         .gate-chip.none { opacity: 0.6; }
 
         /* 套件卡片 */
-        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-bottom: 20px; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 16px; }
         .stat-card {
-            background: rgba(33,38,45,0.9); border: 1px solid #30363d; border-radius: 12px;
-            padding: 20px; position: relative; overflow: hidden;
+            background: var(--panel); border: 1px solid var(--border);
+            border-radius: var(--radius-lg); padding: 18px 20px;
+            transition: border-color 0.15s;
         }
-        .stat-card:hover { border-color: #58a6ff; }
-        .stat-name { font-size: 12px; color: #8b949e; margin-bottom: 10px; }
-        .stat-value { font-size: 30px; font-weight: 700; color: #3fb950; line-height: 1; }
-        .stat-value.warn { color: #d29922; }
-        .stat-value.bad { color: #f85149; }
-        .stat-meta { font-size: 11px; color: #6e7681; margin-top: 10px; line-height: 1.6; }
-        .spark { margin-top: 12px; height: 34px; }
+        .stat-card:hover { border-color: rgba(99, 102, 241, 0.45); }
+        .stat-name { font-size: 12px; color: var(--text-2); margin-bottom: 10px; }
+        .stat-value { font-size: 28px; font-weight: 700; color: var(--green); line-height: 1.1; }
+        .stat-value.warn { color: var(--amber); }
+        .stat-value.bad { color: var(--red); }
+        .stat-meta { font-size: 11.5px; color: var(--text-3); margin-top: 10px; line-height: 1.65; }
+        .spark { margin-top: 10px; display: block; }
 
         /* 区块 */
         .section {
-            background: rgba(22,27,34,0.95); border: 1px solid #30363d;
-            border-radius: 14px; padding: 22px; margin-bottom: 20px;
+            background: var(--panel); border: 1px solid var(--border);
+            border-radius: var(--radius-lg); padding: 20px 22px; margin-bottom: 16px;
         }
-        .section h2 { font-size: 15px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
-        .section h2 i { color: #58a6ff; font-size: 14px; }
+        .section h2 { font-size: 14px; font-weight: 600; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+        .section h2 i { color: var(--accent-hover); font-size: 13px; }
 
-        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-        th {
-            text-align: left; padding: 10px 12px; color: #8b949e; font-weight: 600;
-            border-bottom: 1px solid #30363d; background: rgba(33,38,45,0.6); font-size: 12px;
-        }
-        td { padding: 10px 12px; border-bottom: 1px solid rgba(48,54,61,0.5); color: #c9d1d9; }
-        tr:hover td { background: rgba(56,139,253,0.06); }
-        .pass-text { color: #3fb950; font-weight: 600; }
-        .fail-text { color: #f85149; font-weight: 600; }
-        .empty { color: #6e7681; font-size: 13px; padding: 16px 0; text-align: center; }
+        .pass-text { color: var(--green); font-weight: 600; }
+        .fail-text { color: var(--red); font-weight: 600; }
+        .empty { color: var(--text-3); font-size: 13px; padding: 14px 0; text-align: center; }
         .detail-cell { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
         .detail-cell.expanded { white-space: pre-wrap; max-width: none; word-break: break-all; }
         .toolbar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
-        .toolbar select, .toolbar input {
-            background: #0d1117; border: 1px solid #30363d; color: #e6edf3;
-            padding: 7px 11px; border-radius: 8px; font-size: 12.5px; font-family: inherit;
+        .toolbar select {
+            background: rgba(11, 15, 23, 0.7); border: 1px solid var(--border-strong); color: var(--text-1);
+            padding: 7px 11px; border-radius: 9px; font-size: 12.5px; font-family: inherit; outline: none;
         }
-        .btn {
-            background: #238636; color: #fff; border: 1px solid #2ea043;
-            padding: 7px 16px; border-radius: 8px; cursor: pointer; font-size: 12.5px;
-            font-family: inherit;
+        .section table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        .section th {
+            text-align: left; padding: 10px 12px; color: var(--text-3); font-weight: 600;
+            border-bottom: 1px solid var(--border-strong); font-size: 11.5px; white-space: nowrap;
         }
-        .btn:hover { background: #2ea043; }
-        .btn.ghost { background: transparent; border-color: #30363d; color: #8b949e; }
-        .btn.ghost:hover { color: #e6edf3; border-color: #58a6ff; }
+        .section td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text-1); }
+        .section tr:hover td { background: rgba(255, 255, 255, 0.025); }
     </style>
 </head>
 <body>
-<div class="container">
-    <div class="header">
-        <h1><i class="fas fa-chart-bar"></i> 评测看板</h1>
-        <p>评估驱动开发（EDD）· 组件级 / 集成级 / 发布闸门 / 消融实验</p>
-    </div>
+    <div class="app-shell">
+        {% set active_page = 'eval' %}
+        {% include "_sidebar.html" %}
+        <main class="main-area">
+            <div class="topbar">
+                <div>
+                    <div class="topbar-title"><i class="fas fa-chart-column"></i> 评测看板</div>
+                    <div class="topbar-sub">评估驱动开发（EDD）· 组件级 / 集成级 / 发布闸门 / 消融实验</div>
+                </div>
+                <div class="topbar-actions">
+                    <button class="btn btn-ghost" id="refresh-btn"><i class="fas fa-sync"></i> 刷新</button>
+                </div>
+            </div>
+            <div class="content-wrap">
+                <div class="content-inner">
+                    <!-- 发布闸门 -->
+                    <div class="gate-banner" id="gate-banner">
+                        <div class="gate-title"><i class="fas fa-shield-halved"></i> 发布闸门</div>
+                        <div class="gate-list" id="gate-list"><span class="gate-chip none">加载中…</span></div>
+                    </div>
 
-    <div class="nav-bar">
-        <a class="nav-btn" href="/"><i class="fas fa-comments"></i> 聊天</a>
-        <a class="nav-btn" href="/memory"><i class="fas fa-brain"></i> 记忆管理</a>
-        <a class="nav-btn" href="/knowledge"><i class="fas fa-database"></i> 知识库</a>
-        <button class="nav-btn" id="refresh-btn"><i class="fas fa-sync"></i> 刷新</button>
-    </div>
+                    <!-- 套件卡片 -->
+                    <div class="stats" id="suite-cards"></div>
 
-    <!-- 发布闸门 -->
-    <div class="gate-banner" id="gate-banner">
-        <div class="gate-title"><i class="fas fa-shield-alt"></i> 发布闸门</div>
-        <div class="gate-list" id="gate-list"><span class="gate-chip none">加载中…</span></div>
-    </div>
+                    <!-- 消融对比 -->
+                    <div class="section">
+                        <h2><i class="fas fa-flask"></i> 消融实验（composite 子 Agent ON / OFF）</h2>
+                        <div id="ablation-box"><div class="empty">尚无消融报告</div></div>
+                    </div>
 
-    <!-- 套件卡片 -->
-    <div class="stats" id="suite-cards"></div>
-
-    <!-- 消融对比 -->
-    <div class="section">
-        <h2><i class="fas fa-flask"></i> 消融实验（composite 子 Agent ON / OFF）</h2>
-        <div id="ablation-box"><div class="empty">尚无消融报告</div></div>
+                    <!-- 报告列表 -->
+                    <div class="section">
+                        <h2><i class="fas fa-file-alt"></i> 评测报告</h2>
+                        <div class="toolbar">
+                            <select id="suite-filter">
+                                <option value="">全部套件</option>
+                                <option value="component_intent">意图分类</option>
+                                <option value="component_appointment_extract">预约抽取</option>
+                                <option value="component_rag_retrieval">RAG 检索</option>
+                                <option value="e2e_multi_turn">端到端多轮</option>
+                                <option value="multi_agent_handoff">多 Agent 交接</option>
+                                <option value="multi_agent_ablation">跨域消融</option>
+                            </select>
+                            <button class="btn btn-ghost" id="filter-btn">筛选</button>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>时间</th><th>套件</th><th>通过率</th><th>用例</th>
+                                    <th>模型</th><th>GIT</th><th>文件</th>
+                                </tr>
+                            </thead>
+                            <tbody id="report-body">
+                                <tr><td colspan="7" class="empty">加载中…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
     </div>
-
-    <!-- 报告列表 -->
-    <div class="section">
-        <h2><i class="fas fa-file-alt"></i> 评测报告</h2>
-        <div class="toolbar">
-            <select id="suite-filter">
-                <option value="">全部套件</option>
-                <option value="component_intent">意图分类</option>
-                <option value="component_appointment_extract">预约抽取</option>
-                <option value="component_rag_retrieval">RAG 检索</option>
-                <option value="e2e_multi_turn">端到端多轮</option>
-                <option value="multi_agent_handoff">多 Agent 交接</option>
-                <option value="multi_agent_ablation">跨域消融</option>
-            </select>
-            <button class="btn ghost" id="filter-btn">筛选</button>
-        </div>
-        <table>
-            <thead>
-                <tr>
-                    <th>时间</th><th>套件</th><th>通过率</th><th>用例</th>
-                    <th>模型</th><th>GIT</th><th>文件</th>
-                </tr>
-            </thead>
-            <tbody id="report-body">
-                <tr><td colspan="7" class="empty">加载中…</td></tr>
-            </tbody>
-        </table>
-    </div>
-</div>
 
 <script>
 const SUITE_LABELS = {
@@ -194,7 +164,7 @@ function sparkline(history) {
         return `${x.toFixed(1)},${y.toFixed(1)}`;
     }).join(' ');
     return `<svg class="spark" width="${w}" height="${hgt}" viewBox="0 0 ${w} ${hgt}">
-        <polyline points="${coords}" fill="none" stroke="#58a6ff" stroke-width="1.6"/>
+        <polyline points="${coords}" fill="none" stroke="#818CF8" stroke-width="1.8" stroke-linecap="round"/>
     </svg>`;
 }
 
@@ -234,7 +204,7 @@ async function loadSummary() {
         const total = latest ? latest.total : 0;
         const nRuns = latest && latest.n_runs ? latest.n_runs : 1;
         const staleBadge = latest && latest.stale
-            ? '<span style="color:#d29922">⚠ 旧代码的报告</span><br>' : '';
+            ? '<span style="color:var(--amber)">⚠ 旧代码的报告</span><br>' : '';
         const ft = latest && latest.failure_types && Object.keys(latest.failure_types).length
             ? '<br>失败类型：' + Object.entries(latest.failure_types)
                 .map(([k, v]) => `${k}×${v}`).join('、') : '';

@@ -4,906 +4,510 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>灵犀智能客服 - AI助手</title>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css?v=3">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body { 
-            font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            color: #e6edf3;
-            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
-            height: 100vh;
-            overflow: hidden;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .chat-container { 
-            width: 90%;
-            max-width: 800px; 
-            height: 90vh;
-            background: rgba(22, 27, 34, 0.95);
-            backdrop-filter: blur(20px);
-            border-radius: 20px; 
-            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            border: 1px solid #30363d;
-        }
-        
-        .header {
-            background: linear-gradient(135deg, #161b22 0%, #1f2937 100%);
-            padding: 20px 30px;
-            color: white;
-            position: relative;
-            overflow: hidden;
-        }
-        
-        .header::before {
-            content: '';
-            position: absolute;
-            top: -50%;
-            left: -50%;
-            width: 200%;
-            height: 200%;
-            background: linear-gradient(45deg, transparent, rgba(88, 166, 255, 0.05), transparent);
-            animation: shimmer 3s infinite;
-        }
-        
-        @keyframes shimmer {
-            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
-            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
-        }
-        
-        .header-title {
-            font-size: 24px;
-            font-weight: 600;
-            margin-bottom: 10px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        
-        .header-subtitle {
-            font-size: 14px;
-            opacity: 0.9;
-        }
-        
-        /* 系统状态徽章（深色主题精致胶囊） */
-        .sys-badges {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 14px;
-        }
-        
-        .sys-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 12px;
-            font-size: 12px;
-            font-weight: 500;
-            color: #8b949e;
-            background: rgba(33, 38, 45, 0.85);
-            border: 1px solid #30363d;
-            border-radius: 20px;
-            line-height: 1.4;
-            backdrop-filter: blur(8px);
-            transition: border-color 0.2s, color 0.2s;
-        }
-        
-        .sys-badge:hover {
-            border-color: #58a6ff;
-            color: #e6edf3;
-        }
-        
-        .sys-badge .dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: #3fb950;   /* 正常绿 */
-            box-shadow: 0 0 6px rgba(63, 185, 80, 0.5);
+        /* ============ 聊天页专属样式（设计令牌见 /static/styles.css） ============ */
+        .chat-main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+        .chat-topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 28px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(11, 15, 23, 0.45);
             flex-shrink: 0;
         }
-        
-        .sys-badge .dot.warn {
-            background: #d29922;  /* 降级黄 */
-            box-shadow: 0 0 6px rgba(210, 153, 34, 0.5);
+        .chat-topbar-title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+        .chat-topbar-title .status-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: var(--green); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.15);
         }
-        
-        .sys-badge .dot.off {
-            background: #f85149;  /* 异常红 */
-            box-shadow: 0 0 6px rgba(248, 81, 73, 0.5);
-        }
-        
-        /* ===== 检索设置面板 ===== */
-        .rag-settings-overlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(1, 4, 9, 0.75);
-            backdrop-filter: blur(4px);
-            z-index: 1000;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-        
-        .rag-settings-overlay.show {
-            display: flex;
-            animation: fadeIn 0.18s ease-out;
-        }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-        
-        .rag-settings-panel {
-            width: 100%;
-            max-width: 520px;
-            max-height: 88vh;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            background: #161b22;
-            border: 1px solid #30363d;
-            border-radius: 16px;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
-            animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        
-        @keyframes slideUp {
-            from { opacity: 0; transform: translateY(12px) scale(0.98); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        
-        .rag-settings-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 18px 22px;
-            border-bottom: 1px solid #30363d;
-            font-size: 15px;
-            font-weight: 600;
-            color: #e6edf3;
-            background: linear-gradient(135deg, #1c2128 0%, #161b22 100%);
-        }
-        
-        .rag-settings-header i {
-            color: #58a6ff;
-            margin-right: 8px;
-        }
-        
-        .rag-settings-close {
-            background: transparent;
-            border: none;
-            color: #8b949e;
-            font-size: 24px;
-            line-height: 1;
-            cursor: pointer;
-            padding: 0 4px;
-            border-radius: 6px;
-            transition: color 0.15s, background 0.15s;
-        }
-        
-        .rag-settings-close:hover {
-            color: #e6edf3;
-            background: #21262d;
-        }
-        
-        .rag-settings-body {
-            padding: 8px 22px 18px;
-            overflow-y: auto;
-            flex: 1;
-        }
-        
-        .rag-setting-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            padding: 14px 0;
-            border-bottom: 1px solid rgba(48, 54, 61, 0.55);
-        }
-        
-        .rag-setting-row:last-child {
-            border-bottom: none;
-        }
-        
-        .rag-setting-label {
-            flex: 1;
-            min-width: 0;
-        }
-        
-        .rag-setting-title {
-            font-size: 13.5px;
-            font-weight: 600;
-            color: #e6edf3;
-            margin-bottom: 3px;
-        }
-        
-        .rag-setting-desc {
-            font-size: 11.5px;
-            color: #8b949e;
-            line-height: 1.45;
-        }
-        
-        .rag-setting-hint {
-            font-size: 11.5px;
-            color: #d29922;
-            padding: 0 0 10px 2px;
-            margin-top: -6px;
-        }
-        
-        /* 分段控件 */
-        .rag-seg {
-            display: inline-flex;
-            background: #0d1117;
-            border: 1px solid #30363d;
-            border-radius: 8px;
-            padding: 3px;
-            gap: 3px;
-            flex-shrink: 0;
-        }
-        
-        .rag-seg-btn {
-            padding: 6px 13px;
-            font-size: 12px;
-            font-weight: 500;
-            color: #8b949e;
-            background: transparent;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: all 0.16s;
-            white-space: nowrap;
-        }
-        
-        .rag-seg-btn:hover {
-            color: #e6edf3;
-        }
-        
-        .rag-seg-btn.active {
-            color: #fff;
-            background: #238636;
-            box-shadow: 0 0 10px rgba(35, 134, 54, 0.35);
-        }
-        
-        /* 开关 */
-        .rag-switch {
-            position: relative;
-            display: inline-block;
-            width: 42px;
-            height: 23px;
-            flex-shrink: 0;
-        }
-        
-        .rag-switch input {
-            opacity: 0;
-            width: 0;
-            height: 0;
-        }
-        
-        .rag-slider {
-            position: absolute;
-            inset: 0;
-            background: #21262d;
-            border: 1px solid #30363d;
-            border-radius: 23px;
-            cursor: pointer;
-            transition: background 0.2s, border-color 0.2s;
-        }
-        
-        .rag-slider::before {
-            content: "";
-            position: absolute;
-            width: 17px;
-            height: 17px;
-            left: 2px;
-            top: 2px;
-            background: #8b949e;
-            border-radius: 50%;
-            transition: transform 0.2s, background 0.2s;
-        }
-        
-        .rag-switch input:checked + .rag-slider {
-            background: rgba(35, 134, 54, 0.35);
-            border-color: #238636;
-        }
-        
-        .rag-switch input:checked + .rag-slider::before {
-            transform: translateX(19px);
-            background: #3fb950;
-        }
-        
-        /* 下拉 */
-        .rag-select {
-            padding: 7px 11px;
-            font-size: 12.5px;
-            color: #e6edf3;
-            background: #0d1117;
-            border: 1px solid #30363d;
-            border-radius: 8px;
-            cursor: pointer;
-            outline: none;
-            flex-shrink: 0;
-        }
-        
-        .rag-select:hover {
-            border-color: #58a6ff;
-        }
-        
-        .rag-select option {
-            background: #161b22;
-            color: #e6edf3;
-        }
-        
-        /* 底部按钮 */
-        .rag-settings-footer {
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-            padding: 16px 22px;
-            border-top: 1px solid #30363d;
-            background: #0d1117;
-        }
-        
-        .rag-btn {
-            padding: 8px 18px;
-            font-size: 13px;
-            font-weight: 500;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.16s;
-            border: 1px solid transparent;
-        }
-        
-        .rag-btn-ghost {
-            background: transparent;
-            border-color: #30363d;
-            color: #8b949e;
-        }
-        
-        .rag-btn-ghost:hover {
-            color: #e6edf3;
-            border-color: #58a6ff;
-        }
-        
-        .rag-btn-primary {
-            background: #238636;
-            color: #fff;
-            border-color: #2ea043;
-        }
-        
-        .rag-btn-primary:hover {
-            background: #2ea043;
-            box-shadow: 0 0 14px rgba(46, 160, 67, 0.4);
-        }
-        
-        .rag-btn-primary:disabled {
-            opacity: 0.55;
-            cursor: not-allowed;
-        }
-        
-        .rag-settings-status {
-            padding: 0 22px 14px;
-            font-size: 12px;
-            color: #3fb950;
-            min-height: 18px;
-            background: #0d1117;
-            text-align: right;
-        }
-        
-        .rag-settings-status.error {
-            color: #f85149;
-        }
-        
-        .nav-bar {
-            background: rgba(22, 27, 34, 0.98);
-            padding: 15px 30px;
-            border-bottom: 1px solid #30363d;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            justify-content: center;
-        }
-        
-        .nav-btn { 
-            padding: 8px 16px;
-            border-radius: 25px;
-            border: 1px solid #30363d;
-            background: #21262d;
-            color: #e6edf3;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-        
-        .nav-btn:hover { 
-            transform: translateY(-2px);
-            box-shadow: 0 4px 16px rgba(56, 139, 253, 0.2);
-            background: #30363d;
-            border-color: #58a6ff;
-        }
-        
+        .chat-topbar-sub { font-size: 12px; color: var(--text-3); }
+
+        /* 聊天流 */
         .chat-content {
             flex: 1;
-            padding: 20px 30px;
             overflow-y: auto;
-            background: linear-gradient(to bottom, rgba(22,27,34,0.9), rgba(13,17,23,0.9));
+            padding: 28px 28px 18px;
             scroll-behavior: smooth;
         }
-        
-        .chat-content::-webkit-scrollbar {
-            width: 6px;
+        .chat-stream { max-width: 880px; margin: 0 auto; }
+
+        .message {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 22px;
+            align-items: flex-start;
+            animation: messageIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
         }
-        
-        .chat-content::-webkit-scrollbar-track {
-            background: #30363d;
-            border-radius: 3px;
-        }
-        
-        .chat-content::-webkit-scrollbar-thumb {
-            background: linear-gradient(135deg, #30363d, #484f58);
-            border-radius: 3px;
-        }
-        
-        .message { 
-            display: flex; 
-            margin-bottom: 20px; 
-            align-items: flex-end;
-            animation: messageSlide 0.3s ease;
-        }
-        
-        @keyframes messageSlide {
-            from { opacity: 0; transform: translateY(20px); }
+        @keyframes messageIn {
+            from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        
-        .message.user { 
-            flex-direction: row-reverse; 
+        .message.user { flex-direction: row-reverse; }
+
+        .avatar {
+            width: 34px; height: 34px; flex-shrink: 0;
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 13px;
+            margin-top: 2px;
         }
-        
-        .avatar { 
-            width: 45px; 
-            height: 45px; 
-            border-radius: 50%; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            font-size: 16px;
-            font-weight: 600;
-            margin: 0 15px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-        }
-        
         .message.user .avatar {
-            background: linear-gradient(135deg, #161b22 0%, #1f2937 100%);
-            color: white;
+            background: linear-gradient(135deg, #334155, #475569);
+            color: #E2E8F0;
+            border: 1px solid var(--border-strong);
         }
-        
         .message.bot .avatar {
-            background: linear-gradient(135deg, #6e7681 0%, #8b949e 100%);
-            color: white;
-            box-shadow: 0 0 12px rgba(110, 118, 129, 0.4);
+            background: linear-gradient(135deg, var(--accent) 0%, #4F46E5 100%);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
         }
-        
-        .bubble { 
-            max-width: 75%; 
-            padding: 15px 20px; 
-            border-radius: 20px; 
-            font-size: 15px;
-            line-height: 1.5;
-            position: relative;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+
+        .bubble {
+            max-width: 78%;
+            padding: 12px 16px;
+            border-radius: 14px;
+            font-size: 14px;
+            line-height: 1.7;
+            word-break: break-word;
         }
-        
-        .message.user .bubble { 
-            background: linear-gradient(135deg, #161b22 0%, #1f2937 100%);
-            color: white; 
-            border-bottom-right-radius: 5px;
+        .message.user .bubble {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(79, 70, 229, 0.16));
+            border: 1px solid rgba(99, 102, 241, 0.35);
+            color: #EEF2FF;
+            border-top-right-radius: 5px;
         }
-        
-        .message.bot .bubble { 
-            background: linear-gradient(135deg, #21262d 0%, #1f2937 100%);
-            color: #e6edf3; 
-            border-bottom-left-radius: 5px;
-            border: 1px solid #30363d;
-            font-weight: 500;
+        .message.bot .bubble {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            color: var(--text-1);
+            border-top-left-radius: 5px;
+            box-shadow: var(--shadow-sm);
         }
-        
-        /* 机器人回复中的特殊文本样式 */
+
+        /* 机器人名徽章 */
         .bot-name {
             display: inline-block;
-            font-size: 12px;
-            font-weight: 600;
-            padding: 2px 8px;
-            border-radius: 10px;
+            font-size: 11px; font-weight: 600;
+            padding: 1px 8px;
+            border-radius: 999px;
             margin-right: 6px;
             vertical-align: middle;
             color: #fff;
+            letter-spacing: 0.2px;
         }
-        
-        .bot-name.classify { background: #d29922; }
-        .bot-name.appointment { background: #58a6ff; }
-        .bot-name.consultation { background: #3fb950; }
-        
-        .bot-reply {
-            color: #e6edf3;
-            font-weight: 600;
-        }
-        
+        .bot-name.classify { background: var(--accent); }
+        .bot-name.appointment { background: #0891B2; }
+        .bot-name.consultation { background: #059669; }
+        .bot-thought .bot-name { margin-right: 6px; }
+
+        /* 思考过程（淡色块，可读） */
         .bot-thought {
-            color: #8b949e;
-            font-style: italic;
+            color: var(--text-2);
+            font-size: 13px;
+            line-height: 1.65;
+            padding: 7px 11px;
+            margin: 4px 0;
+            border-left: 2px solid rgba(148, 163, 184, 0.35);
+            background: rgba(148, 163, 184, 0.06);
+            border-radius: 0 8px 8px 0;
+        }
+
+        /* 最终回复 */
+        .bot-reply {
+            color: var(--text-1);
             font-size: 14px;
-            opacity: 0.8;
+            line-height: 1.75;
+            margin: 4px 0;
         }
-        
-        .bot-thought .bot-name {
-            font-style: normal;
-            margin-right: 4px;
+        .bot-reply strong, .bot-success strong, .bot-error strong, .bot-info strong { color: #fff; font-weight: 600; }
+        .bot-reply ul, .bot-success ul, .bot-error ul, .bot-info ul, .bot-thought ul {
+            margin: 4px 0 4px 18px; padding: 0;
         }
-        
+        .bot-reply li, .bot-success li, .bot-error li, .bot-info li, .bot-thought li { margin: 2px 0; }
+        .md-code {
+            font-family: var(--mono); font-size: 12.5px;
+            padding: 1px 5px; border-radius: 5px;
+            background: rgba(148, 163, 184, 0.14);
+        }
+
         .bot-success {
-            color: #3fb950;
-            font-weight: 700;
-            background: rgba(35, 134, 54, 0.15);
-            padding: 10px 15px;
+            color: #A7F3D0;
+            font-weight: 500;
+            background: var(--green-soft);
+            padding: 10px 14px;
             border-radius: 10px;
-            margin: 5px 0;
-            border-left: 4px solid #238636;
+            margin: 6px 0;
+            border-left: 3px solid var(--green);
+            line-height: 1.7;
         }
-        
         .bot-error {
-            color: #f87173;
-            font-weight: 600;
-            background: rgba(218, 54, 51, 0.15);
-            padding: 10px 15px;
+            color: #FECACA;
+            font-weight: 500;
+            background: var(--red-soft);
+            padding: 10px 14px;
             border-radius: 10px;
-            margin: 5px 0;
-            border-left: 4px solid #da3633;
+            margin: 6px 0;
+            border-left: 3px solid var(--red);
+            line-height: 1.7;
         }
-        
         .bot-info {
-            color: #58a6ff;
-            font-weight: 600;
-            background: rgba(56, 139, 253, 0.15);
-            padding: 10px 15px;
+            color: #C7D2FE;
+            font-weight: 500;
+            background: var(--accent-soft);
+            padding: 10px 14px;
             border-radius: 10px;
-            margin: 5px 0;
-            border-left: 4px solid #58a6ff;
+            margin: 6px 0;
+            border-left: 3px solid var(--accent);
+            line-height: 1.7;
         }
-        
-        .input-area {
-            padding: 20px 30px;
-            background: rgba(13, 17, 23, 0.95);
-            border-top: 1px solid #30363d;
-        }
-        
-        #chat-form { 
-            display: flex; 
-            gap: 15px;
-            align-items: center;
-        }
-        
-        #user-input { 
-            flex: 1; 
-            padding: 15px 20px; 
-            border-radius: 25px; 
-            border: 1px solid #30363d; 
-            font-size: 15px;
-            background: #0d1117;
-            color: #e6edf3;
-            transition: all 0.3s ease;
-            outline: none;
-            resize: none;
-            max-height: 120px;
-            overflow-y: auto;
-        }
-        
-        #user-input:focus {
-            border-color: #58a6ff;
-            box-shadow: 0 0 0 3px rgba(56, 139, 253, 0.15);
-        }
-        
-        #user-input::placeholder {
-            color: #6e7681;
-            opacity: 1;
-        }
-        
-        #send-btn { 
-            padding: 15px 25px; 
-            border-radius: 25px; 
-            border: none; 
-            background: #238636;
-            color: white; 
-            font-size: 15px;
-            font-weight: 600;
+
+        /* 快捷问题 chips（欢迎消息内） */
+        .quick-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .quick-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--border-strong);
+            background: rgba(148, 163, 184, 0.08);
+            color: var(--text-2);
+            font-size: 12.5px;
+            font-family: inherit;
             cursor: pointer;
-            transition: all 0.3s ease;
-            box-shadow: 0 4px 15px rgba(35, 134, 54, 0.3);
-            display: flex;
-            align-items: center;
-            gap: 8px;
+            transition: border-color 0.15s, color 0.15s, background 0.15s;
         }
-        
-        #send-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(35, 134, 54, 0.4);
-            background: #2ea043;
-        }
-        
-        #send-btn:active {
-            transform: translateY(0);
-        }
-        
+        .quick-chip:hover { border-color: var(--accent); color: #C7D2FE; background: var(--accent-soft); }
+
+        /* 打字指示器 */
         .typing-indicator {
             display: none;
-            padding: 15px 20px;
-            background: #0d1117;
-            border-radius: 20px;
-            margin: 10px 0;
-            border: 1px solid #30363d;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            max-width: 880px;
+            margin: 0 auto;
+            padding: 4px 28px 10px;
+            font-size: 12.5px;
+            color: var(--text-3);
         }
-        
-        .typing-dots {
-            display: inline-flex;
-            gap: 4px;
-        }
-        
+        .typing-dots { display: inline-flex; gap: 4px; vertical-align: middle; margin-right: 8px; }
         .typing-dots span {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #30363d, #484f58);
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--accent-hover);
             animation: typing 1.4s infinite ease-in-out;
         }
-        
         .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
         .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
-        
         @keyframes typing {
             0%, 60%, 100% { transform: translateY(0); opacity: 0.3; }
-            30% { transform: translateY(-10px); opacity: 1; }
+            30% { transform: translateY(-6px); opacity: 1; }
         }
-        
-        @media (max-width: 768px) {
-            body {
-                padding: 10px;
-            }
-            
-            .chat-container {
-                width: 100%;
-                height: 100vh;
-                border-radius: 15px;
-            }
-            
-            .header, .nav-bar, .chat-content, .input-area {
-                padding-left: 20px;
-                padding-right: 20px;
-            }
-            
-            .nav-bar {
-                justify-content: flex-start;
-                overflow-x: auto;
-                padding-bottom: 20px;
-            }
-            
-            .bubble {
-                max-width: 85%;
-            }
-            
-            .header-title {
-                font-size: 20px;
-            }
-            
-            .header-subtitle {
-                font-size: 13px;
-            }
+
+        /* 输入区 */
+        .input-area {
+            padding: 14px 28px 22px;
+            background: linear-gradient(to top, rgba(11, 15, 23, 0.9), rgba(11, 15, 23, 0.35));
+            flex-shrink: 0;
+        }
+        #chat-form {
+            max-width: 880px;
+            margin: 0 auto;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding: 6px 6px 6px 18px;
+            border-radius: 16px;
+            border: 1px solid var(--border-strong);
+            background: var(--panel);
+            box-shadow: var(--shadow-md);
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        #chat-form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-md); }
+        #user-input {
+            flex: 1;
+            padding: 10px 0;
+            border: none;
+            background: transparent;
+            color: var(--text-1);
+            font-size: 14.5px;
+            font-family: inherit;
+            outline: none;
+            min-width: 0;
+        }
+        #user-input::placeholder { color: var(--text-3); }
+        #send-btn {
+            display: inline-flex; align-items: center; gap: 7px;
+            padding: 10px 18px;
+            border-radius: 11px;
+            border: 1px solid rgba(99, 102, 241, 0.6);
+            background: linear-gradient(135deg, var(--accent) 0%, #4F46E5 100%);
+            color: #fff;
+            font-size: 13.5px; font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+            transition: background 0.15s, transform 0.1s, opacity 0.15s;
+            flex-shrink: 0;
+        }
+        #send-btn:hover { background: linear-gradient(135deg, var(--accent-hover) 0%, var(--accent) 100%); }
+        #send-btn:active { transform: translateY(1px); }
+        #send-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        /* ===== 检索设置面板 ===== */
+        .rag-settings-panel {
+            width: 100%; max-width: 540px; max-height: 88vh;
+            overflow: hidden;
+            display: flex; flex-direction: column;
+            background: var(--panel-solid);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .rag-settings-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px 22px;
+            border-bottom: 1px solid var(--border);
+            font-size: 14.5px; font-weight: 600; color: var(--text-1);
+        }
+        .rag-settings-header i { color: var(--accent-hover); margin-right: 8px; }
+        .rag-settings-close {
+            background: transparent; border: none; color: var(--text-2);
+            font-size: 22px; line-height: 1; cursor: pointer;
+            padding: 0 6px; border-radius: 6px; transition: color 0.15s, background 0.15s;
+        }
+        .rag-settings-close:hover { color: var(--text-1); background: var(--panel-raised); }
+        .rag-settings-body { padding: 6px 22px 14px; overflow-y: auto; flex: 1; }
+        .rag-setting-row {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 16px; padding: 13px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .rag-setting-row:last-child { border-bottom: none; }
+        .rag-setting-label { flex: 1; min-width: 0; }
+        .rag-setting-title { font-size: 13.5px; font-weight: 600; color: var(--text-1); margin-bottom: 2px; }
+        .rag-setting-desc { font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
+        .rag-setting-hint { font-size: 11.5px; color: var(--amber); padding: 0 0 8px 2px; margin-top: -6px; }
+
+        /* 分段控件 */
+        .rag-seg {
+            display: inline-flex; background: rgba(11, 15, 23, 0.7);
+            border: 1px solid var(--border-strong); border-radius: 9px; padding: 3px; gap: 3px; flex-shrink: 0;
+        }
+        .rag-seg-btn {
+            padding: 6px 12px; font-size: 12px; font-weight: 500;
+            color: var(--text-2); background: transparent; border: none;
+            border-radius: 6px; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+            font-family: inherit;
+        }
+        .rag-seg-btn.active { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3); }
+
+        /* 开关 */
+        .rag-switch { position: relative; display: inline-block; width: 42px; height: 24px; flex-shrink: 0; }
+        .rag-switch input { opacity: 0; width: 0; height: 0; }
+        .rag-slider {
+            position: absolute; cursor: pointer; inset: 0;
+            background: rgba(148, 163, 184, 0.25);
+            transition: 0.2s; border-radius: 999px;
+        }
+        .rag-slider:before {
+            position: absolute; content: ""; height: 18px; width: 18px;
+            left: 3px; bottom: 3px; background: #fff; transition: 0.2s;
+            border-radius: 50%;
+        }
+        .rag-switch input:checked + .rag-slider { background: var(--accent); }
+        .rag-switch input:checked + .rag-slider:before { transform: translateX(18px); }
+
+        .rag-select {
+            padding: 7px 10px; border-radius: 9px;
+            border: 1px solid var(--border-strong);
+            background: rgba(11, 15, 23, 0.7);
+            color: var(--text-1); font-size: 12.5px; font-family: inherit;
+            outline: none; cursor: pointer; flex-shrink: 0;
+        }
+        .rag-select option { background: var(--panel-solid); color: var(--text-1); }
+        .rag-settings-footer {
+            display: flex; justify-content: flex-end; gap: 10px;
+            padding: 14px 22px; border-top: 1px solid var(--border);
+        }
+        .rag-btn {
+            padding: 8px 16px; border-radius: 10px; font-size: 13px; font-weight: 500;
+            cursor: pointer; border: 1px solid transparent; font-family: inherit;
+            transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+        }
+        .rag-btn-ghost { background: transparent; border-color: var(--border-strong); color: var(--text-2); }
+        .rag-btn-ghost:hover { background: var(--panel-raised); color: var(--text-1); }
+        .rag-btn-primary {
+            background: linear-gradient(135deg, var(--accent) 0%, #4F46E5 100%);
+            color: #fff; border-color: rgba(99, 102, 241, 0.6);
+            box-shadow: 0 4px 14px rgba(99, 102, 241, 0.28);
+        }
+        .rag-btn-primary:hover { background: linear-gradient(135deg, var(--accent-hover) 0%, var(--accent) 100%); }
+        .rag-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+        .rag-settings-status { font-size: 12.5px; color: var(--green); padding: 0 22px 14px; min-height: 18px; }
+        .rag-settings-status.error { color: var(--red); }
+
+        @media (max-width: 960px) {
+            .chat-content { padding: 16px 16px 12px; }
+            .input-area { padding: 10px 14px 16px; }
+            .bubble { max-width: 88%; }
+            .chat-topbar { padding: 12px 16px; }
+            .typing-indicator { padding: 4px 16px 8px; }
         }
     </style>
 </head>
 <body>
-    <div class="chat-container">
-        <!-- 头部区域 -->
-        <div class="header">
-            <div class="header-title">
-                <i class="fas fa-robot"></i>
-                灵犀智能客服
-            </div>
-            <div class="header-subtitle">
-                AI驱动的保险智能服务系统 - 为您提供专业保险咨询与预约体验
-            </div>
-            <!-- 系统状态徽章（fetch 填充；加载失败优雅隐藏） -->
-            <div class="sys-badges" id="sys-badges" style="display:none;">
-                <span class="sys-badge" id="badge-chat"><span class="dot"></span>模型 --</span>
-                <span class="sys-badge" id="badge-embed"><span class="dot"></span>向量 --</span>
-                <span class="sys-badge" id="badge-retriever"><span class="dot"></span>检索 --</span>
-                <span class="sys-badge" id="badge-kb"><span class="dot"></span>知识库 --</span>
-            </div>
-        </div>
-        
-        <!-- 导航栏 -->
-        <div class="nav-bar">
-            <button class="nav-btn" onclick="window.location.href='/user_behavior'">
-                <i class="fas fa-chart-line"></i>
-                客户行为分析
-            </button>
-            <button class="nav-btn" onclick="window.location.href='/knowledge'">
-                <i class="fas fa-database"></i>
-                知识库管理
-            </button>
-            <button class="nav-btn" onclick="window.location.href='/technician'">
-                <i class="fas fa-users"></i>
-                顾问状态
-            </button>
-            <button class="nav-btn" onclick="window.location.href='/technician_schedule'">
-                <i class="fas fa-calendar-alt"></i>
-                顾问排班
-            </button>
-            <button class="nav-btn" id="clear-btn">
-                <i class="fas fa-trash-alt"></i>
-                清空对话
-            </button>
-            <button class="nav-btn" onclick="window.location.href='/memory'">
-                <i class="fas fa-brain"></i>
-                记忆管理
-            </button>
-            <button class="nav-btn" onclick="window.location.href='/eval'">
-                <i class="fas fa-chart-bar"></i>
-                评测看板
-            </button>
-            <button class="nav-btn" id="rag-settings-btn">
-                <i class="fas fa-sliders-h"></i>
-                检索设置
-            </button>
-        </div>
+    <div class="app-shell">
+        {% set active_page = 'chat' %}
+        {% include "_sidebar.html" %}
 
-        <!-- 检索设置面板（弹层） -->
-        <div class="rag-settings-overlay" id="rag-settings-overlay">
-            <div class="rag-settings-panel">
-                <div class="rag-settings-header">
-                    <span><i class="fas fa-sliders-h"></i> 检索设置</span>
-                    <button class="rag-settings-close" id="rag-settings-close">&times;</button>
+        <main class="main-area chat-main">
+            <div class="chat-topbar">
+                <div class="chat-topbar-title">
+                    <span class="status-dot"></span> 对话
+                    <span class="chat-topbar-sub">· 智能客服在线，支持咨询 / 预约 / 顾问查询</span>
                 </div>
-                <div class="rag-settings-body">
-                    <div class="rag-setting-row">
-                        <div class="rag-setting-label">
-                            <div class="rag-setting-title">RAG 模式</div>
-                            <div class="rag-setting-desc">普通：单轮混合检索，快速回答</div>
-                        </div>
-                        <div class="rag-seg" id="rag-mode-seg">
-                            <button class="rag-seg-btn active" data-mode="normal">普通 RAG</button>
-                            <button class="rag-seg-btn" data-mode="agent">Agentic RAG</button>
-                        </div>
-                    </div>
-                    <div class="rag-setting-hint" id="rag-mode-hint">单次混合检索，快速回答</div>
-
-                    <div class="rag-setting-row">
-                        <div class="rag-setting-label">
-                            <div class="rag-setting-title">查询改写</div>
-                            <div class="rag-setting-desc">用大模型优化查询语句，提升检索效果</div>
-                        </div>
-                        <label class="rag-switch">
-                            <input type="checkbox" id="rag-rewrite">
-                            <span class="rag-slider"></span>
-                        </label>
-                    </div>
-
-                    <div class="rag-setting-row">
-                        <div class="rag-setting-label">
-                            <div class="rag-setting-title">RAPTOR 分层检索</div>
-                            <div class="rag-setting-desc">先查摘要层，命中后合并入文本检索</div>
-                        </div>
-                        <label class="rag-switch">
-                            <input type="checkbox" id="rag-raptor">
-                            <span class="rag-slider"></span>
-                        </label>
-                    </div>
-
-                    <div class="rag-setting-row">
-                        <div class="rag-setting-label">
-                            <div class="rag-setting-title">深度思考</div>
-                            <div class="rag-setting-desc">回答前深度推理，更准但明显更慢</div>
-                        </div>
-                        <label class="rag-switch">
-                            <input type="checkbox" id="rag-reasoning">
-                            <span class="rag-slider"></span>
-                        </label>
-                    </div>
-
-                    <div class="rag-setting-row">
-                        <div class="rag-setting-label">
-                            <div class="rag-setting-title">复杂问题自动 Agentic</div>
-                            <div class="rag-setting-desc">对比/多问题/长问题时自动切 Agentic 模式</div>
-                        </div>
-                        <label class="rag-switch">
-                            <input type="checkbox" id="rag-agentic-complex">
-                            <span class="rag-slider"></span>
-                        </label>
-                    </div>
-
-                    <div class="rag-setting-row">
-                        <div class="rag-setting-label">
-                            <div class="rag-setting-title">知识库</div>
-                            <div class="rag-setting-desc">主检索走 Prism，本地库仅降级兜底</div>
-                        </div>
-                        <select class="rag-select" id="rag-kb">
-                            <option value="3">电话中心知识库</option>
-                            <option value="">全部知识库</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="rag-settings-footer">
-                    <button class="rag-btn rag-btn-ghost" id="rag-reset-btn">恢复默认</button>
-                    <button class="rag-btn rag-btn-primary" id="rag-save-btn">保存并应用</button>
-                </div>
-                <div class="rag-settings-status" id="rag-settings-status"></div>
             </div>
-        </div>
-        
-        <!-- 聊天内容区域 -->
-        <div class="chat-content" id="chat-box">
-            <!-- 欢迎消息 -->
-            <div class="message bot">
-                <div class="avatar">
-                    <i class="fas fa-robot"></i>
-                </div>
-                <div class="bubble">
-                    <div class="bot-info">
-                        👋 您好！我是灵犀智能客服，很高兴为您服务！
-                    </div>
-                    <div class="bot-reply">
-                        我可以帮您：<br>
-                        • 🕐 📅 预约保险顾问<br>
-                        • 👨‍⚕️ 🧑‍💼 查询顾问状态<br>
-                        • 📅 🗓️ 安排咨询时间<br>
-                        • ❓ ❓ 解答保险问题
-                    </div>
-                    <div class="bot-success">
-                        请告诉我您需要什么帮助？
+
+            <!-- 聊天内容区域 -->
+            <div class="chat-content" id="chat-box">
+                <div class="chat-stream">
+                    <!-- 欢迎消息（清空对话时被保留） -->
+                    <div class="message bot">
+                        <div class="avatar">
+                            <i class="fas fa-robot"></i>
+                        </div>
+                        <div class="bubble">
+                            <div class="bot-info">
+                                👋 您好！我是灵犀智能客服，很高兴为您服务！
+                            </div>
+                            <div class="bot-reply">
+                                我可以帮您：
+                                <ul>
+                                    <li>📅 预约保险顾问</li>
+                                    <li>🧑‍💼 查询顾问状态</li>
+                                    <li>🗓️ 安排咨询时间</li>
+                                    <li>❓ 解答保险问题</li>
+                                </ul>
+                            </div>
+                            <div class="quick-chips">
+                                <button type="button" class="quick-chip" data-q="重疾险保什么？">重疾险保什么？</button>
+                                <button type="button" class="quick-chip" data-q="张伟顾问这周什么时候有空">张伟顾问这周什么时候有空</button>
+                                <button type="button" class="quick-chip" data-q="帮我约张伟顾问明天下午3点，1小时，面谈，重疾险">预约张伟顾问</button>
+                                <button type="button" class="quick-chip" data-q="理赔需要什么材料">理赔需要什么材料</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-        
-        <!-- 打字指示器 -->
-        <div class="typing-indicator" id="typing-indicator">
-            <div class="typing-dots">
-                <span></span>
-                <span></span>
-                <span></span>
+
+            <!-- 打字指示器 -->
+            <div class="typing-indicator" id="typing-indicator">
+                <span class="typing-dots">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </span>
+                <span>AI正在思考中...</span>
             </div>
-            <span style="margin-left: 10px; color: #8b949e;">AI正在思考中...</span>
-        </div>
-        
-        <!-- 输入区域 -->
-        <div class="input-area">
-            <form id="chat-form">
-                <input type="text" id="user-input" placeholder="请输入您的问题或需求..." autocomplete="off" required>
-                <button id="send-btn" type="submit">
-                    <i class="fas fa-paper-plane"></i>
-                    发送
-                </button>
-            </form>
+
+            <!-- 输入区域 -->
+            <div class="input-area">
+                <form id="chat-form">
+                    <input type="text" id="user-input" placeholder="请输入您的问题或需求..." autocomplete="off" required>
+                    <button id="send-btn" type="submit">
+                        <i class="fas fa-paper-plane"></i>
+                        发送
+                    </button>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <!-- 检索设置面板（弹层，挂 body 下避免被容器裁切） -->
+    <div class="rag-settings-overlay overlay" id="rag-settings-overlay">
+        <div class="rag-settings-panel">
+            <div class="rag-settings-header">
+                <span><i class="fas fa-sliders"></i> 检索设置</span>
+                <button class="rag-settings-close" id="rag-settings-close">&times;</button>
+            </div>
+            <div class="rag-settings-body">
+                <div class="rag-setting-row">
+                    <div class="rag-setting-label">
+                        <div class="rag-setting-title">RAG 模式</div>
+                        <div class="rag-setting-desc">普通：单轮混合检索，快速回答</div>
+                    </div>
+                    <div class="rag-seg" id="rag-mode-seg">
+                        <button class="rag-seg-btn active" data-mode="normal">普通 RAG</button>
+                        <button class="rag-seg-btn" data-mode="agent">Agentic RAG</button>
+                    </div>
+                </div>
+                <div class="rag-setting-hint" id="rag-mode-hint">单次混合检索，快速回答</div>
+
+                <div class="rag-setting-row">
+                    <div class="rag-setting-label">
+                        <div class="rag-setting-title">查询改写</div>
+                        <div class="rag-setting-desc">用大模型优化查询语句，提升检索效果</div>
+                    </div>
+                    <label class="rag-switch">
+                        <input type="checkbox" id="rag-rewrite">
+                        <span class="rag-slider"></span>
+                    </label>
+                </div>
+
+                <div class="rag-setting-row">
+                    <div class="rag-setting-label">
+                        <div class="rag-setting-title">RAPTOR 分层检索</div>
+                        <div class="rag-setting-desc">先查摘要层，命中后合并入文本检索</div>
+                    </div>
+                    <label class="rag-switch">
+                        <input type="checkbox" id="rag-raptor">
+                        <span class="rag-slider"></span>
+                    </label>
+                </div>
+
+                <div class="rag-setting-row">
+                    <div class="rag-setting-label">
+                        <div class="rag-setting-title">深度思考</div>
+                        <div class="rag-setting-desc">回答前深度推理，更准但明显更慢</div>
+                    </div>
+                    <label class="rag-switch">
+                        <input type="checkbox" id="rag-reasoning">
+                        <span class="rag-slider"></span>
+                    </label>
+                </div>
+
+                <div class="rag-setting-row">
+                    <div class="rag-setting-label">
+                        <div class="rag-setting-title">复杂问题自动 Agentic</div>
+                        <div class="rag-setting-desc">对比/多问题/长问题时自动切 Agentic 模式</div>
+                    </div>
+                    <label class="rag-switch">
+                        <input type="checkbox" id="rag-agentic-complex">
+                        <span class="rag-slider"></span>
+                    </label>
+                </div>
+
+                <div class="rag-setting-row">
+                    <div class="rag-setting-label">
+                        <div class="rag-setting-title">知识库</div>
+                        <div class="rag-setting-desc">主检索走 Prism，本地库仅降级兜底</div>
+                    </div>
+                    <select class="rag-select" id="rag-kb">
+                        <option value="3">电话中心知识库</option>
+                        <option value="">全部知识库</option>
+                    </select>
+                </div>
+            </div>
+            <div class="rag-settings-footer">
+                <button class="rag-btn rag-btn-ghost" id="rag-reset-btn">恢复默认</button>
+                <button class="rag-btn rag-btn-primary" id="rag-save-btn">保存并应用</button>
+            </div>
+            <div class="rag-settings-status" id="rag-settings-status"></div>
         </div>
     </div>
+
     <script>
     const chatBox = document.getElementById('chat-box');
     const chatForm = document.getElementById('chat-form');
@@ -1079,10 +683,16 @@
         });
     })();
 
+    function scrollToBottom() {
+        requestAnimationFrame(() => {
+            chatBox.scrollTo({ top: chatBox.scrollHeight, behavior: 'smooth' });
+        });
+    }
+
     function addMessage(text, sender) {
         const msgDiv = document.createElement('div');
         msgDiv.className = 'message ' + sender;
-        
+
         const avatar = document.createElement('div');
         avatar.className = 'avatar';
         if (sender === 'user') {
@@ -1090,34 +700,24 @@
         } else {
             avatar.innerHTML = '<i class="fas fa-robot"></i>';
         }
-        
+
         const bubble = document.createElement('div');
         bubble.className = 'bubble';
         bubble.innerHTML = text.replace(/\n/g, '<br>');
-        
+
         msgDiv.appendChild(avatar);
         msgDiv.appendChild(bubble);
-        chatBox.appendChild(msgDiv);
-        
-        // 平滑滚动到底部
-        requestAnimationFrame(() => {
-            chatBox.scrollTo({
-                top: chatBox.scrollHeight,
-                behavior: 'smooth'
-            });
-        });
-        
+        const stream = chatBox.querySelector('.chat-stream') || chatBox;
+        stream.appendChild(msgDiv);
+
+        scrollToBottom();
+
         if (sender === 'bot') lastBotBubble = bubble;
     }
 
     function showTypingIndicator() {
         typingIndicator.style.display = 'block';
-        requestAnimationFrame(() => {
-            chatBox.scrollTo({
-                top: chatBox.scrollHeight,
-                behavior: 'smooth'
-            });
-        });
+        scrollToBottom();
     }
 
     function hideTypingIndicator() {
@@ -1137,6 +737,28 @@
         return `<span class="bot-name ${robotClass(name)}">${name}</span>`;
     }
 
+    // 轻量 markdown 渲染：先转义 HTML，再处理 **粗体** / `代码` / 行首列表 / 换行
+    function renderRich(text) {
+        let s = (text || '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/`([^`\n]+)`/g, '<span class="md-code">$1</span>');
+        const lines = s.split('\n');
+        let html = '', inList = false;
+        for (const line of lines) {
+            const m = line.match(/^\s*(?:[-•*]|\d+[.)、])\s+(.*)$/);
+            if (m) {
+                if (!inList) { html += '<ul>'; inList = true; }
+                html += `<li>${m[1]}</li>`;
+            } else {
+                if (inList) { html += '</ul>'; inList = false; }
+                if (line) html += line + '<br>';
+            }
+        }
+        if (inList) html += '</ul>';
+        return html.replace(/<br>$/, '');
+    }
+
     function updateLastBotMessage(text) {
         if (lastBotBubble) {
             // 用正则分割所有 [THOUGHT]、[REPLY]、[STATE] 标签及其内容
@@ -1147,41 +769,35 @@
                 if (match[1]) {
                     // THOUGHT - 思考过程，用淡色显示
                     const robotName = match[2] || '智能助手';
-                    const thoughtText = match[1].replace(/\[THOUGHT\]\[[^\]]*\]/, '').trim().replace(/\n/g, '<br>');
+                    const thoughtText = renderRich(match[1].replace(/\[THOUGHT\]\[[^\]]*\]/, '').trim());
                     result.push(`<div class="bot-thought">${robotNameBadge(robotName)}${thoughtText}</div>`);
                 } else if (match[3]) {
                     // REPLY - 最终回复，使用突出颜色
                     const robotName = match[4] || '智能助手';
-                    const replyText = match[3].replace(/\[REPLY\]\[[^\]]*\]/, '').trim().replace(/\n/g, '<br>');
-                    
+                    const replyRaw = match[3].replace(/\[REPLY\]\[[^\]]*\]/, '').trim();
+                    const replyText = renderRich(replyRaw);
+
                     // 检查回复类型并应用不同样式
                     let styledReply = `${robotNameBadge(robotName)}${replyText}`;
-                    if (replyText.includes('预约成功') || replyText.includes('已为您预约')) {
+                    if (replyRaw.includes('预约成功') || replyRaw.includes('已为您预约')) {
                         // 成功消息
-                        styledReply = `<div class="bot-success">${robotNameBadge(robotName)} ✅ ${replyText}</div>`;
-                    } else if (replyText.includes('抱歉') || replyText.includes('失败') || replyText.includes('不空闲')) {
+                        styledReply = `<div class="bot-success">${robotNameBadge(robotName)} ${replyText}</div>`;
+                    } else if (replyRaw.includes('抱歉') || replyRaw.includes('失败') || replyRaw.includes('不空闲')) {
                         // 错误消息
-                        styledReply = `<div class="bot-error">${robotNameBadge(robotName)} ❌ ${replyText}</div>`;
-                    } else if (replyText.includes('请问') || replyText.includes('需要')) {
+                        styledReply = `<div class="bot-error">${robotNameBadge(robotName)} ${replyText}</div>`;
+                    } else if (replyRaw.includes('请问') || replyRaw.includes('需要')) {
                         // 询问消息
-                        styledReply = `<div class="bot-info">${robotNameBadge(robotName)} 💬 ${replyText}</div>`;
+                        styledReply = `<div class="bot-info">${robotNameBadge(robotName)} ${replyText}</div>`;
                     } else {
                         // 普通回复，使用突出的颜色
                         styledReply = `<div class="bot-reply">${robotNameBadge(robotName)}${replyText}</div>`;
                     }
-                    
+
                     result.push(styledReply);
                 }
             }
             lastBotBubble.innerHTML = result.join('');
-            
-            // 内容更新后自动滚动
-            requestAnimationFrame(() => {
-                chatBox.scrollTo({
-                    top: chatBox.scrollHeight,
-                    behavior: 'smooth'
-                });
-            });
+            scrollToBottom();
         }
     }
 
@@ -1189,35 +805,35 @@
         e.preventDefault();
         const text = userInput.value.trim();
         if (!text) return;
-        
+
         // 禁用发送按钮
         const sendBtn = document.getElementById('send-btn');
         sendBtn.disabled = true;
         sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 发送中...';
-        
+
         addMessage(text, 'user');
         userInput.value = '';
-        
+
         // 显示打字指示器
         showTypingIndicator();
-        
+
         // 添加空的机器人消息
         addMessage('', 'bot');
         lastBotBubble = chatBox.querySelector('.message.bot:last-child .bubble');
-        
+
         try {
             const res = await fetch('/chat/stream', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({message: text})
             });
-            
+
             hideTypingIndicator();
-            
+
             const reader = res.body.getReader();
             let botMsg = '';
             let decoder = new TextDecoder();
-            
+
             while (true) {
                 const {done, value} = await reader.read();
                 if (done) break;
@@ -1236,12 +852,23 @@
         }
     }
 
+    // 快捷问题 chips：点击后填入输入框并发送
+    document.addEventListener('click', function(e) {
+        const chip = e.target.closest('.quick-chip');
+        if (!chip) return;
+        const q = chip.dataset.q || '';
+        if (!q) return;
+        userInput.value = q;
+        chatForm.dispatchEvent(new Event('submit'));
+    });
+
     clearBtn.onclick = async function() {
-        // 保留欢迎消息，只清除其他对话
+        // 保留欢迎消息，只清除其他对话（消息都挂在 .chat-stream 容器里，清空后重建）
+        const stream = chatBox.querySelector('.chat-stream') || chatBox;
         const welcomeMessage = chatBox.querySelector('.message.bot').cloneNode(true);
-        chatBox.innerHTML = '';
-        chatBox.appendChild(welcomeMessage);
-        
+        chatBox.innerHTML = '<div class="chat-stream"></div>';
+        chatBox.querySelector('.chat-stream').appendChild(welcomeMessage);
+
         // 重新设置lastBotBubble为null
         lastBotBubble = null;
 
@@ -1254,11 +881,11 @@
         } catch (e) {
             console.warn('重置会话失败', e);
         }
-        
+
         // 聚焦输入框
         userInput.focus();
     }
-    
+
     // 添加回车键发送功能
     userInput.addEventListener('keypress', function(e) {
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -1266,7 +893,7 @@
             chatForm.dispatchEvent(new Event('submit'));
         }
     });
-    
+
     // 页面加载完成后聚焦输入框
     window.addEventListener('load', function() {
         userInput.focus();
